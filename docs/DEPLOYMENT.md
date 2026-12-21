@@ -8,6 +8,11 @@
 5. Run `docker compose up --build -d`. The `migrate` service applies the Alembic schema before the API starts.
 6. Check `docker compose ps` and open the dashboard/API URLs in README.
 
+## Database backups and restore
+- Create a PostgreSQL custom-format backup with `bash scripts/backup.sh`. Files are written under `backups/`, excluded from Git, and created with restrictive permissions.
+- Copy backups to encrypted off-host storage; a backup on the same host is not disaster recovery.
+- Restore with `bash scripts/restore.sh backups/your-backup.dump`. The script requires typing `RESTORE`, stops the API/dashboard during restore, and restarts them afterward. Restore replaces database objects; test it on a separate database before production use.
+
 ## Database migrations
 The API no longer creates tables implicitly at startup. Compose runs `alembic upgrade head` through the one-shot `migrate` service. For local development, run `alembic upgrade head` from `backend/` after installing `requirements.txt`. Back up the database before applying production migrations.
 
