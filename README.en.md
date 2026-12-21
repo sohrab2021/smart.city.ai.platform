@@ -10,7 +10,7 @@ A modular decision-support platform for connected infrastructure, starting with 
 - Next.js dashboard connected to the API, including asset/sensor registration and latest readings.
 - Automated backend tests and frontend type/build checks.
 
-MQTT ingestion is available as an optional authenticated broker/worker profile. Operational GIS, individual user authentication/RBAC and AI models are not implemented yet. Operator mutations can be guarded with a shared admin token; this is not a full identity system. No live data is fabricated when no field source is connected.
+MQTT ingestion is available as an optional authenticated broker/worker profile. Interactive GIS and historical telemetry charts are available. Explainable statistical trend forecasting and robust anomaly screening are included as prototypes; calibrated hydrological models, individual user authentication/RBAC and production AI monitoring are not implemented yet. Operator mutations can be guarded with a shared admin token; this is not a full identity system. No live data is fabricated when no field source is connected.
 
 ## Safety and data integrity
 - Human-in-the-loop decision support only; no commands are sent to gates, pumps, valves or critical equipment.
@@ -39,6 +39,6 @@ Dashboard: http://localhost:3000 · API: http://localhost:8000 · OpenAPI: http:
 Create an asset and sensor first, then post a reading to `/api/v1/telemetry`. Include `X-Ingest-Token` when `INGEST_API_TOKEN` is configured. Use `is_simulated: true` for test data and a unique `event_id` for retry-safe ingestion.
 
 ## Current limitations
-The optional Mosquitto service is connected to an ingestion worker. Individual user authentication/RBAC, GIS maps, time-series analytics and AI inference remain roadmap work. This project is not an ICS/SCADA system and must not control critical infrastructure.
+The optional Mosquitto service is connected to an ingestion worker. GIS maps, time-series charts and explainable statistical analytics are available. Individual user authentication/RBAC, calibrated hydrological forecasting, model validation and production AI monitoring remain future work. This project is not an ICS/SCADA system and must not control critical infrastructure.
 
 License: MIT.

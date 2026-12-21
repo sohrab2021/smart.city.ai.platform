@@ -31,8 +31,8 @@ Items below are planned, not claims of implemented functionality.
 - [ ] Alert assignment, acknowledgement notes and notifications
 
 ## Phase 3 — Analytics and AI
-- [ ] Forecasting with backtesting and uncertainty
-- [ ] Anomaly detection and rule configuration
+- [x] Explainable linear trend forecast baseline with 95% prediction interval (prototype; no hydrological calibration/backtesting yet)
+- [x] Robust median/MAD telemetry outlier screening (prototype; configurable threshold; full rule management remains future work)
 - [ ] OCR/RAG with source citations and document access filtering
 - [ ] Computer vision with human review
 - [ ] Model evaluation, monitoring and drift detection

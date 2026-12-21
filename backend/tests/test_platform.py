@@ -77,3 +77,55 @@ def test_observation_history_filters_by_sensor_and_time_window(client):
     assert [item["value"] for item in result.json()] == [12, 14]
     invalid = client.get("/api/v1/observations", params={"start_at":"2026-12-03T00:00:00Z","end_at":"2026-12-01T00:00:00Z"})
     assert invalid.status_code == 422
+
+
+def test_forecast_endpoint_returns_trend_and_uncertainty(client):
+    asset = client.post("/api/v1/assets", json={"code":"AI-DAM-01","name":"مخزن تحلیل"}).json()
+    sensor = client.post("/api/v1/sensors", json={"asset_id":asset["id"],"code":"AI-LEVEL-01","name":"تراز تحلیل","kind":"level","unit":"m"}).json()
+    for i in range(8):
+        response = client.post("/api/v1/telemetry", json={
+            "sensor_code":sensor["code"],"observed_at":f"2026-12-{i+1:02d}T00:00:00Z",
+            "value":10+i*0.5,"unit":"m","quality":"good","event_id":f"ai-forecast-{i}"
+        })
+        assert response.status_code == 201
+    result = client.get("/api/v1/analytics/forecast", params={"sensor_id":sensor["id"],"horizon_hours":6})
+    assert result.status_code == 200
+    body = result.json()
+    assert body["method"] == "ordinary_least_squares_trend_baseline"
+    assert body["sample_count"] == 8
+    assert len(body["predictions"]) == 6
+    assert body["predictions"][0]["lower_95"] <= body["predictions"][0]["value"] <= body["predictions"][0]["upper_95"]
+    assert body["slope_per_hour"] > 0
+
+
+def test_anomaly_endpoint_detects_spike_and_excludes_simulated(client):
+    asset = client.post("/api/v1/assets", json={"code":"AI-DAM-02","name":"مخزن ناهنجاری"}).json()
+    sensor = client.post("/api/v1/sensors", json={"asset_id":asset["id"],"code":"AI-FLOW-02","name":"دبی تحلیل","kind":"flow","unit":"m3/s"}).json()
+    values = [10, 10.1, 9.9, 10.0, 10.2, 9.8, 10.1, 10.0, 30]
+    for i, value in enumerate(values):
+        response = client.post("/api/v1/telemetry", json={
+            "sensor_code":sensor["code"],"observed_at":f"2026-12-{i+1:02d}T00:00:00Z",
+            "value":value,"unit":"m3/s","quality":"good","event_id":f"ai-anomaly-{i}"
+        })
+        assert response.status_code == 201
+    simulated = client.post("/api/v1/telemetry", json={
+        "sensor_code":sensor["code"],"observed_at":"2026-12-10T00:00:00Z","value":999,
+        "unit":"m3/s","quality":"good","is_simulated":True,"event_id":"ai-anomaly-simulated"
+    })
+    assert simulated.status_code == 201
+    result = client.get("/api/v1/analytics/anomalies", params={"sensor_id":sensor["id"]})
+    assert result.status_code == 200
+    body = result.json()
+    assert body["sample_count"] == 9
+    assert body["anomaly_count"] >= 1
+    assert any(item["value"] == 30 for item in body["anomalies"])
+    assert all(not item["is_simulated"] for item in body["anomalies"])
+
+
+def test_analytics_require_minimum_history(client):
+    asset = client.post("/api/v1/assets", json={"code":"AI-DAM-03","name":"مخزن کم‌داده"}).json()
+    sensor = client.post("/api/v1/sensors", json={"asset_id":asset["id"],"code":"AI-LEVEL-03","name":"تراز کم‌داده","kind":"level","unit":"m"}).json()
+    forecast = client.get("/api/v1/analytics/forecast", params={"sensor_id":sensor["id"]})
+    anomalies = client.get("/api/v1/analytics/anomalies", params={"sensor_id":sensor["id"]})
+    assert forecast.status_code == 422
+    assert anomalies.status_code == 422

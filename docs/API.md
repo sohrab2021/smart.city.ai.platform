@@ -24,6 +24,12 @@ The API is served by FastAPI. Interactive OpenAPI documentation is available at 
 - Repeated `event_id` values return the previously stored observation for the same sensor. Reuse across sensors is rejected.
 - Unit mismatches and unknown sensors are rejected. Values outside sensor thresholds create warning alerts.
 
+## Explainable analytics
+- `GET /api/v1/analytics/forecast?sensor_id=1&horizon_hours=24` — ordinary-least-squares trend baseline with a 95% prediction interval. `horizon_hours` is 1–168 and `limit` is 5–1000. At least five eligible observations at distinct times are required.
+- `GET /api/v1/analytics/anomalies?sensor_id=1&threshold=3.5` — robust median/MAD outlier screening; threshold is 1.5–8 and at least eight eligible observations are required.
+- Both endpoints exclude simulated readings by default and only use `good` or `unverified` quality values. Set `include_simulated=true` only for an explicitly labelled test analysis. Suspect/bad observations are excluded.
+- These are transparent statistical baselines, not calibrated hydrological forecasts, fault diagnoses or safety functions. Outputs are advisory and require human review.
+
 ## Alerts and dashboard
 - `GET /api/v1/alerts?state=open` — list alerts.
 - `PATCH /api/v1/alerts/{id}` — set state to `open`, `acknowledged` or `resolved`.

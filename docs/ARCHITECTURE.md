@@ -8,7 +8,7 @@ Build a modular decision-support platform for water infrastructure first, with a
 3. PostgreSQL/PostGIS: relational data foundation with PostGIS enabled; current MVP stores WGS84 latitude/longitude and exposes GeoJSON. Advanced spatial geometry/layers remain future work.
 4. Alembic: versioned database schema; Compose runs a one-shot migration service before starting the API.
 5. Mosquitto/MQTT: optional authenticated broker and Python ingestion worker; enabled through the `iot` Compose profile.
-6. AI services (planned): forecasting, anomaly detection, document intelligence, RAG and computer vision.
+6. Analytics service: explainable ordinary-least-squares trend baseline with a 95% prediction interval and robust median/MAD outlier screening. These are prototype statistical baselines, not calibrated hydrological models. Document intelligence, RAG and computer vision remain planned.
 7. Integration adapters (planned): ThingsBoard, hydrology providers, GIS and enterprise systems.
 
 ## Data flow

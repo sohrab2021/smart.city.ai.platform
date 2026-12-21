@@ -8,6 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .database import get_db
 from . import models, schemas
+from .analytics import detect_anomalies, linear_forecast
 
 app = FastAPI(title="Smart City AI Platform API", description="Human-reviewed decision support for smart water infrastructure.", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","), allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Ingest-Token", "X-Admin-Token"])
@@ -154,6 +155,74 @@ def list_observations(
         query = query.where(models.Observation.observed_at <= end_at)
     ordering = models.Observation.observed_at.asc() if start_at or end_at else models.Observation.observed_at.desc()
     return db.scalars(query.order_by(ordering).limit(limit)).all()
+
+@app.get("/api/v1/analytics/forecast", tags=["analytics"])
+def forecast_sensor(
+    sensor_id: int,
+    horizon_hours: int = Query(24, ge=1, le=168),
+    limit: int = Query(200, ge=5, le=1000),
+    include_simulated: bool = False,
+    db: Session = Depends(get_db),
+):
+    """Explainable linear trend baseline; excludes simulated and suspect/bad data by default."""
+    sensor = db.get(models.Sensor, sensor_id)
+    if not sensor:
+        raise HTTPException(404, "sensor not found")
+    query = select(models.Observation).where(
+        models.Observation.sensor_id == sensor_id,
+        models.Observation.quality.in_(["good", "unverified"]),
+    )
+    if not include_simulated:
+        query = query.where(models.Observation.is_simulated.is_(False))
+    rows = db.scalars(query.order_by(models.Observation.observed_at.desc()).limit(limit)).all()
+    rows = list(reversed(rows))
+    try:
+        result = linear_forecast(rows, horizon_hours=horizon_hours)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    result.update({
+        "sensor_id": sensor.id,
+        "sensor_code": sensor.code,
+        "sensor_name": sensor.name,
+        "simulated_data_included": include_simulated,
+        "quality_filter": ["good", "unverified"],
+    })
+    return result
+
+
+@app.get("/api/v1/analytics/anomalies", tags=["analytics"])
+def sensor_anomalies(
+    sensor_id: int,
+    limit: int = Query(200, ge=8, le=1000),
+    threshold: float = Query(3.5, ge=1.5, le=8.0),
+    include_simulated: bool = False,
+    db: Session = Depends(get_db),
+):
+    """Robust statistical outlier screening; excludes simulated and suspect/bad data by default."""
+    sensor = db.get(models.Sensor, sensor_id)
+    if not sensor:
+        raise HTTPException(404, "sensor not found")
+    query = select(models.Observation).where(
+        models.Observation.sensor_id == sensor_id,
+        models.Observation.quality.in_(["good", "unverified"]),
+    )
+    if not include_simulated:
+        query = query.where(models.Observation.is_simulated.is_(False))
+    rows = db.scalars(query.order_by(models.Observation.observed_at.desc()).limit(limit)).all()
+    rows = list(reversed(rows))
+    try:
+        result = detect_anomalies(rows, threshold=threshold)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    result.update({
+        "sensor_id": sensor.id,
+        "sensor_code": sensor.code,
+        "sensor_name": sensor.name,
+        "simulated_data_included": include_simulated,
+        "quality_filter": ["good", "unverified"],
+    })
+    return result
+
 
 @app.get("/api/v1/alerts", response_model=list[schemas.AlertRead], tags=["alerts"])
 def list_alerts(state: str | None = Query(None, pattern="^(open|acknowledged|resolved)$"), limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
