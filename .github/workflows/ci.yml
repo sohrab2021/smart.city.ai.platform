@@ -23,6 +23,8 @@ jobs:
       - run: pip install -r backend/requirements.txt
       - run: pytest -q
         working-directory: backend
+        env:
+          PYTHONPATH: .
   frontend:
     runs-on: ubuntu-latest
     steps:
