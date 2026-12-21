@@ -41,3 +41,9 @@ Image/video analytics, OCR and document processing should run asynchronously wit
 4. Set timeout, retry/backoff, rate and payload limits.
 5. Log correlation IDs without secrets or unnecessary personal data.
 6. Test failure modes and revoke credentials on offboarding.
+
+## Weather and hydrology data — first integration slice
+- Open-Meteo forecast adapter: hourly precipitation, rain, snowfall, temperature, humidity, reference ET₀, runoff and wind; daily precipitation, ET₀ and temperature summaries.
+- Open-Meteo historical archive adapter: ERA5/ERA5-Land reanalysis for asset coordinates and a bounded date interval. Archive estimates are not local station observations and may have a publication delay.
+- Hydrology station observations can be imported in batches through `POST /api/v1/hydrology/import`. Register sensors first, preserve the provider's source name and quality status, use stable event IDs, and review units/timezone/vertical datum before import.
+- Iranian regional water authorities' hydrometric feeds are not presumed to have a public API. A source-specific connector requires an authorized endpoint or a supplied export and its data dictionary.

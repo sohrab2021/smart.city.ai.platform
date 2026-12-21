@@ -17,3 +17,7 @@ dist/
 
 # Local database backups
 backups/
+
+# Optional local ML training artifacts and datasets
+backend/artifacts/
+data/private/

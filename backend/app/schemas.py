@@ -40,10 +40,19 @@ class TelemetryIn(BaseModel):
     observed_at: datetime
     value: float
     unit: str = Field(min_length=1, max_length=24)
-    quality: str = Field(default="unverified", pattern="^(good|suspect|bad|unverified)$")
+    quality: str = Field(default="unverified", pattern=r"^(good|suspect|bad|unverified)$")
     source: str = Field(default="device", max_length=80)
     is_simulated: bool = False
     event_id: str | None = Field(default=None, max_length=160)
+
+class TelemetryBatchIn(BaseModel):
+    records: list[TelemetryIn] = Field(min_length=1, max_length=1000)
+
+    @model_validator(mode="after")
+    def require_idempotency_keys(self):
+        if any(not item.event_id for item in self.records):
+            raise ValueError("every imported record must include a stable event_id")
+        return self
 
 class ObservationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -71,4 +80,4 @@ class AlertRead(BaseModel):
     created_at: datetime
 
 class AlertStateUpdate(BaseModel):
-    state: str = Field(pattern="^(open|acknowledged|resolved)$")
+    state: str = Field(pattern=r"^(open|acknowledged|resolved)$")

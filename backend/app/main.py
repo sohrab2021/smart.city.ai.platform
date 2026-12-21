@@ -1,6 +1,6 @@
 import os
 import secrets
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
@@ -9,6 +9,8 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from . import models, schemas
 from .analytics import detect_anomalies, linear_forecast
+from . import weather as weather_provider
+from .weather import WeatherProviderError
 
 app = FastAPI(title="Smart City AI Platform API", description="Human-reviewed decision support for smart water infrastructure.", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","), allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Ingest-Token", "X-Admin-Token"])
@@ -130,6 +132,107 @@ def ingest_telemetry(payload: schemas.TelemetryIn, x_ingest_token: str | None = 
         db.rollback()
         raise HTTPException(409, "duplicate telemetry event") from exc
     return item
+
+@app.get("/api/v1/weather/forecast", tags=["weather"])
+def asset_weather_forecast(
+    asset_id: int,
+    forecast_days: int = Query(7, ge=1, le=16),
+    db: Session = Depends(get_db),
+):
+    """Read-only Open-Meteo weather forecast for the coordinates of an asset."""
+    asset = db.get(models.Asset, asset_id)
+    if not asset:
+        raise HTTPException(404, "asset not found")
+    if asset.latitude is None or asset.longitude is None:
+        raise HTTPException(422, "asset needs WGS84 latitude and longitude")
+    try:
+        result = weather_provider.forecast(asset.latitude, asset.longitude, forecast_days)
+    except WeatherProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    result.update({"asset_id": asset.id, "asset_code": asset.code, "asset_name": asset.name})
+    return result
+
+
+@app.get("/api/v1/weather/archive", tags=["weather"])
+def asset_weather_archive(
+    asset_id: int,
+    start_date: date,
+    end_date: date,
+    db: Session = Depends(get_db),
+):
+    """Read-only ERA5/ERA5-Land historical reanalysis for an asset location."""
+    asset = db.get(models.Asset, asset_id)
+    if not asset:
+        raise HTTPException(404, "asset not found")
+    if asset.latitude is None or asset.longitude is None:
+        raise HTTPException(422, "asset needs WGS84 latitude and longitude")
+    today = date.today()
+    if start_date > end_date or end_date > today or (end_date - start_date).days > 365:
+        raise HTTPException(422, "date range must be ordered, not in the future, and no longer than 366 days")
+    try:
+        result = weather_provider.archive(asset.latitude, asset.longitude, start_date, end_date)
+    except WeatherProviderError as exc:
+        raise HTTPException(502, str(exc)) from exc
+    result.update({"asset_id": asset.id, "asset_code": asset.code, "asset_name": asset.name})
+    return result
+
+
+@app.post("/api/v1/hydrology/import", tags=["hydrology"])
+def import_hydrology_observations(
+    payload: schemas.TelemetryBatchIn,
+    db: Session = Depends(get_db),
+    _admin: None = Depends(require_admin),
+):
+    """Import operator-reviewed historical station observations with stable IDs."""
+    inserted = 0
+    skipped = 0
+    pending_ids: dict[str, int] = {}
+    new_items = []
+    for record in payload.records:
+        sensor = db.scalar(select(models.Sensor).where(models.Sensor.code == record.sensor_code))
+        if not sensor:
+            raise HTTPException(404, f"sensor not found: {record.sensor_code}")
+        if sensor.status != "active":
+            raise HTTPException(409, f"sensor is not active: {record.sensor_code}")
+        if sensor.unit != record.unit:
+            raise HTTPException(422, f"unit mismatch for {record.sensor_code}; expected {sensor.unit}")
+        event_id = record.event_id
+        existing_sensor_id = pending_ids.get(event_id)
+        if existing_sensor_id is not None:
+            if existing_sensor_id != sensor.id:
+                raise HTTPException(409, "event_id reused across sensors in this batch")
+            skipped += 1
+            continue
+        existing = db.scalar(select(models.Observation).where(models.Observation.external_id == event_id))
+        if existing:
+            if existing.sensor_id != sensor.id:
+                raise HTTPException(409, "event_id already belongs to another sensor")
+            pending_ids[event_id] = sensor.id
+            skipped += 1
+            continue
+        observed_at = record.observed_at
+        if observed_at.tzinfo is None:
+            observed_at = observed_at.replace(tzinfo=timezone.utc)
+        new_items.append(models.Observation(
+            sensor_id=sensor.id,
+            external_id=event_id,
+            observed_at=observed_at,
+            value=record.value,
+            unit=record.unit,
+            quality=record.quality,
+            source=record.source,
+            is_simulated=record.is_simulated,
+        ))
+        pending_ids[event_id] = sensor.id
+    try:
+        db.add_all(new_items)
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "one or more event IDs conflict with existing telemetry") from exc
+    inserted = len(new_items)
+    return {"inserted": inserted, "skipped_duplicates": skipped, "total_received": len(payload.records), "source_policy": "caller-provided source and quality are preserved; imported values are not automatically verified"}
+
 
 @app.get("/api/v1/observations", response_model=list[schemas.ObservationRead], tags=["telemetry"])
 def list_observations(

@@ -39,7 +39,9 @@ Items below are planned, not claims of implemented functionality.
 
 ## Phase 4 — Integrations and production readiness
 - [ ] ThingsBoard and external GIS adapters
-- [ ] Weather/hydrology data providers
+- [x] Open-Meteo forecast and ERA5/ERA5-Land archive read-only adapters
+- [x] Operator-authenticated, idempotent hydrology station observation batch import
+- [ ] Source-specific official hydrometric agency connectors and automatic scheduled synchronization
 - [ ] TLS, secret manager, backups and disaster-recovery drills
 - [ ] Security review, load tests and observability
 

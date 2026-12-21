@@ -10,7 +10,7 @@ A modular decision-support platform for connected infrastructure, starting with 
 - Next.js dashboard connected to the API, including asset/sensor registration and latest readings.
 - Automated backend tests and frontend type/build checks.
 
-MQTT ingestion is available as an optional authenticated broker/worker profile. Interactive GIS and historical telemetry charts are available. Explainable statistical trend forecasting and robust anomaly screening are included as prototypes; calibrated hydrological models, individual user authentication/RBAC and production AI monitoring are not implemented yet. Operator mutations can be guarded with a shared admin token; this is not a full identity system. No live data is fabricated when no field source is connected.
+MQTT ingestion is available as an optional authenticated broker/worker profile. Interactive GIS and historical telemetry charts are available. Open-Meteo forecast and ERA5/ERA5-Land archive access, plus authenticated idempotent hydrology-observation batch import, are included. An offline one-hour-ahead inflow model training/evaluation pipeline is provided but has not been trained on operational data. Explainable statistical trend forecasting and robust anomaly screening are included as prototypes; calibrated hydrological models, individual user authentication/RBAC and production AI monitoring are not implemented yet. Operator mutations can be guarded with a shared admin token; this is not a full identity system. No live data is fabricated when no field source is connected.
 
 ## Safety and data integrity
 - Human-in-the-loop decision support only; no commands are sent to gates, pumps, valves or critical equipment.

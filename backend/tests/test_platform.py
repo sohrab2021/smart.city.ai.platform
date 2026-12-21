@@ -129,3 +129,49 @@ def test_analytics_require_minimum_history(client):
     anomalies = client.get("/api/v1/analytics/anomalies", params={"sensor_id":sensor["id"]})
     assert forecast.status_code == 422
     assert anomalies.status_code == 422
+
+
+def test_weather_forecast_uses_asset_coordinates_and_labels_provider(client, monkeypatch):
+    import app.main as main_module
+    asset = client.post("/api/v1/assets", json={"code":"WX-01","name":"سد هواشناسی","latitude":35.7,"longitude":51.4}).json()
+    def fake_forecast(lat, lon, days):
+        assert (lat, lon, days) == (35.7, 51.4, 5)
+        return {"provider":"Open-Meteo","dataset":"weather_forecast","daily":{"time":["2026-12-22"],"precipitation_sum":[3.2]},"data_semantics":"weather model forecast"}
+    monkeypatch.setattr(main_module.weather_provider, "forecast", fake_forecast)
+    result = client.get("/api/v1/weather/forecast", params={"asset_id":asset["id"],"forecast_days":5})
+    assert result.status_code == 200
+    assert result.json()["provider"] == "Open-Meteo"
+    assert result.json()["daily"]["precipitation_sum"] == [3.2]
+
+
+def test_weather_requires_asset_coordinates(client):
+    asset = client.post("/api/v1/assets", json={"code":"WX-02","name":"بدون مختصات"}).json()
+    result = client.get("/api/v1/weather/forecast", params={"asset_id":asset["id"]})
+    assert result.status_code == 422
+
+
+def test_hydrology_import_is_idempotent_and_requires_admin(client, monkeypatch):
+    asset = client.post("/api/v1/assets", json={"code":"HY-01","name":"ایستگاه هیدرومتری"}).json()
+    sensor = client.post("/api/v1/sensors", json={"asset_id":asset["id"],"code":"HY-FLOW-01","name":"دبی رودخانه","kind":"flow","unit":"m3/s"}).json()
+    payload = {"records":[
+        {"sensor_code":sensor["code"],"observed_at":"2026-12-01T00:00:00Z","value":12.5,"unit":"m3/s","quality":"good","source":"official-station-import","event_id":"station-001"},
+        {"sensor_code":sensor["code"],"observed_at":"2026-12-02T00:00:00Z","value":13.0,"unit":"m3/s","quality":"unverified","source":"official-station-import","event_id":"station-002"}
+    ]}
+    monkeypatch.setenv("ENVIRONMENT","production")
+    monkeypatch.setenv("ADMIN_API_TOKEN","hydro-test-token")
+    denied=client.post("/api/v1/hydrology/import",json=payload)
+    assert denied.status_code == 401
+    result=client.post("/api/v1/hydrology/import",json=payload,headers={"X-Admin-Token":"hydro-test-token"})
+    assert result.status_code == 200
+    assert result.json()["inserted"] == 2
+    repeated=client.post("/api/v1/hydrology/import",json=payload,headers={"X-Admin-Token":"hydro-test-token"})
+    assert repeated.json()["inserted"] == 0
+    assert repeated.json()["skipped_duplicates"] == 2
+    assert len(client.get("/api/v1/observations",params={"sensor_id":sensor["id"]}).json()) == 2
+
+
+def test_hydrology_import_rejects_missing_event_id(client):
+    asset = client.post("/api/v1/assets", json={"code":"HY-02","name":"ایستگاه دوم"}).json()
+    sensor = client.post("/api/v1/sensors", json={"asset_id":asset["id"],"code":"HY-FLOW-02","name":"دبی","kind":"flow","unit":"m3/s"}).json()
+    result=client.post("/api/v1/hydrology/import",json={"records":[{"sensor_code":sensor["code"],"observed_at":"2026-12-01T00:00:00Z","value":1,"unit":"m3/s"}]})
+    assert result.status_code == 422
