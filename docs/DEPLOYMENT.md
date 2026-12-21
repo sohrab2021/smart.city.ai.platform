@@ -4,7 +4,7 @@
 1. Install Docker Engine and the Compose plugin.
 2. Clone the repository and copy `.env.example` to `.env`.
 3. Set a unique high-entropy PostgreSQL password and use the same value in `POSTGRES_PASSWORD` and `DATABASE_URL`.
-4. Set a separate random `INGEST_API_TOKEN` for device ingestion.
+4. Set separate random values for `ADMIN_API_TOKEN` (operator writes) and `INGEST_API_TOKEN` (device ingestion). Never reuse either as the database or MQTT password.
 5. Run `docker compose up --build -d`. The `migrate` service applies the Alembic schema before the API starts.
 6. Check `docker compose ps` and open the dashboard/API URLs in README.
 
@@ -17,7 +17,7 @@ Create `infra/mosquitto/passwordfile` using `mosquitto_passwd`, matching `MQTT_U
 ## Production checklist
 - Use a supported host OS, firewall and automatic security updates.
 - Terminate TLS at a maintained reverse proxy; expose only required public ports.
-- Configure real user authentication and authorization before exposing the dashboard/API.
+- Set `ADMIN_API_TOKEN` as a baseline gate for operator writes; this shared token is not user authentication. Add individual user authentication, MFA and RBAC before broad exposure.
 - Move secrets to a managed secret store and rotate them.
 - Configure MQTT TLS, per-device identities, topic ACLs and credential revocation.
 - Configure off-host backups and restore drills.
