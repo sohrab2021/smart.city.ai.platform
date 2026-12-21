@@ -26,7 +26,9 @@ jobs:
         working-directory: backend
         env:
           DATABASE_URL: sqlite:///./migration-ci.db
-      - run: python -m py_compile app/analytics.py app/weather.py scripts/train_inflow_model.py\n        working-directory: backend\n      - run: pytest -q
+      - run: python -m py_compile app/analytics.py app/weather.py scripts/train_inflow_model.py
+        working-directory: backend
+      - run: pytest -q
         working-directory: backend
         env:
           PYTHONPATH: .
