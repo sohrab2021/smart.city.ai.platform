@@ -25,8 +25,8 @@ Items below are planned, not claims of implemented functionality.
 - [x] Shared admin-token gate for operator mutations (baseline only)
 
 ## Phase 2 — Operations dashboard
-- [ ] Interactive GIS map with PostGIS geometry and layer controls
-- [ ] Time-series charts and reservoir trend analysis
+- [x] Interactive GIS map with OpenStreetMap tiles, GeoJSON asset markers and type filters (WGS84 point layer; PostGIS geometry layers remain future work)
+- [x] Historical telemetry API filters and interactive sensor time-series chart (raw readings; advanced reservoir analytics remain future work)
 - [ ] Individual user authentication, MFA, RBAC and audit history
 - [ ] Alert assignment, acknowledgement notes and notifications
 

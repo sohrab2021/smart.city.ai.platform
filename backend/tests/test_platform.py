@@ -60,3 +60,20 @@ def test_production_fails_closed_without_admin_token(client, monkeypatch):
     monkeypatch.delenv("ADMIN_API_TOKEN", raising=False)
     response = client.post("/api/v1/assets", json={"code": "LOCKED-01", "name": "قفل‌شده"})
     assert response.status_code == 503
+
+
+def test_observation_history_filters_by_sensor_and_time_window(client):
+    asset = client.post("/api/v1/assets", json={"code":"HIST-01","name":"مخزن تاریخچه"}).json()
+    sensor = client.post("/api/v1/sensors", json={"asset_id":asset["id"],"code":"HIST-LVL","name":"تراز","kind":"level","unit":"m"}).json()
+    for event_id, observed_at, value in [
+        ("hist-1", "2026-12-01T00:00:00Z", 10),
+        ("hist-2", "2026-12-02T00:00:00Z", 12),
+        ("hist-3", "2026-12-03T00:00:00Z", 14),
+    ]:
+        response = client.post("/api/v1/telemetry", json={"sensor_code":sensor["code"],"observed_at":observed_at,"value":value,"unit":"m","event_id":event_id})
+        assert response.status_code == 201
+    result = client.get("/api/v1/observations", params={"sensor_id":sensor["id"],"start_at":"2026-12-02T00:00:00Z","end_at":"2026-12-03T00:00:00Z"})
+    assert result.status_code == 200
+    assert [item["value"] for item in result.json()] == [12, 14]
+    invalid = client.get("/api/v1/observations", params={"start_at":"2026-12-03T00:00:00Z","end_at":"2026-12-01T00:00:00Z"})
+    assert invalid.status_code == 422

@@ -131,11 +131,29 @@ def ingest_telemetry(payload: schemas.TelemetryIn, x_ingest_token: str | None = 
     return item
 
 @app.get("/api/v1/observations", response_model=list[schemas.ObservationRead], tags=["telemetry"])
-def list_observations(sensor_id: int | None = None, limit: int = Query(100, ge=1, le=1000), db: Session = Depends(get_db)):
-    query = select(models.Observation).order_by(models.Observation.observed_at.desc()).limit(limit)
+def list_observations(
+    sensor_id: int | None = None,
+    start_at: datetime | None = None,
+    end_at: datetime | None = None,
+    limit: int = Query(100, ge=1, le=2000),
+    db: Session = Depends(get_db),
+):
+    """Read observations in a time window; timestamps without offsets are UTC."""
+    if start_at and start_at.tzinfo is None:
+        start_at = start_at.replace(tzinfo=timezone.utc)
+    if end_at and end_at.tzinfo is None:
+        end_at = end_at.replace(tzinfo=timezone.utc)
+    if start_at and end_at and start_at > end_at:
+        raise HTTPException(422, "start_at must be earlier than or equal to end_at")
+    query = select(models.Observation)
     if sensor_id is not None:
         query = query.where(models.Observation.sensor_id == sensor_id)
-    return db.scalars(query).all()
+    if start_at is not None:
+        query = query.where(models.Observation.observed_at >= start_at)
+    if end_at is not None:
+        query = query.where(models.Observation.observed_at <= end_at)
+    ordering = models.Observation.observed_at.asc() if start_at or end_at else models.Observation.observed_at.desc()
+    return db.scalars(query.order_by(ordering).limit(limit)).all()
 
 @app.get("/api/v1/alerts", response_model=list[schemas.AlertRead], tags=["alerts"])
 def list_alerts(state: str | None = Query(None, pattern="^(open|acknowledged|resolved)$"), limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):

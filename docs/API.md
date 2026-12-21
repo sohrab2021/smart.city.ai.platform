@@ -19,7 +19,7 @@ The API is served by FastAPI. Interactive OpenAPI documentation is available at 
 
 ## Telemetry
 - `POST /api/v1/telemetry` — ingest one observation. Payload fields: `sensor_code`, ISO-8601 `observed_at`, numeric `value`, `unit`, `quality`, `source`, `is_simulated`, and optional idempotency `event_id`.
-- `GET /api/v1/observations?sensor_id=1` — query latest observations.
+- `GET /api/v1/observations?sensor_id=1` — query recent observations. Optional `start_at` and `end_at` ISO-8601 filters return the selected time window in ascending order; timestamps without offsets are interpreted as UTC. `limit` accepts 1–2000. If the start is later than the end, the API returns HTTP 422.
 - `X-Ingest-Token` header is required when `INGEST_API_TOKEN` is configured. Production mode refuses ingestion when the token is not configured.
 - Repeated `event_id` values return the previously stored observation for the same sensor. Reuse across sensors is rejected.
 - Unit mismatches and unknown sensors are rejected. Values outside sensor thresholds create warning alerts.
