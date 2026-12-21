@@ -7,10 +7,11 @@
 - MQTT anonymous access is disabled; the optional ingestion worker authenticates to the broker and API.
 - Telemetry ingestion supports `X-Ingest-Token`; production mode refuses ingestion when the token is not configured.
 - CI uses read-only repository permissions, tests backend behavior, checks frontend types/build and fails on moderate-or-higher npm advisories.
-- The starter API does not yet provide user login, role-based access or admin authorization. Keep it on a trusted network until those controls are implemented.
+- Operator mutations are guarded by `X-Admin-Token` when `ADMIN_API_TOKEN` is set; production fails closed if it is missing. The dashboard keeps the entered token in memory only.
+- This shared-token gate is not individual identity, MFA, RBAC, session management or audit attribution. Keep the service on a trusted network until full identity and authorization are deployed.
 
 ## Before production
-- Add user authentication, MFA for privileged roles and server-side authorization for asset, sensor and alert writes.
+- Replace the shared admin token with individual user authentication, MFA for privileged roles and server-side RBAC for asset, sensor and alert writes.
 - Put public traffic behind TLS termination, rate limiting and a hardened reverse proxy.
 - Restrict database/broker network paths; rotate credentials and use a secret manager.
 - Configure MQTT TLS, per-device identities, topic ACLs and credential revocation.

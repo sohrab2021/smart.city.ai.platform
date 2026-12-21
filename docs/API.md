@@ -2,6 +2,12 @@
 
 The API is served by FastAPI. Interactive OpenAPI documentation is available at `/docs`.
 
+## Operator access
+- Mutating endpoints require `X-Admin-Token` when `ADMIN_API_TOKEN` is configured.
+- In `ENVIRONMENT=production`, the API fails closed with HTTP 503 if `ADMIN_API_TOKEN` is missing.
+- The dashboard accepts the token in a password field and keeps it in memory only. Use HTTPS for remote access.
+- This shared-token gate is a basic safeguard, not per-user identity, MFA or RBAC.
+
 ## Assets
 - `POST /api/v1/assets` — create an asset. Required: unique `code`, `name`; optional type, description and coordinates.
 - `GET /api/v1/assets` — list assets.

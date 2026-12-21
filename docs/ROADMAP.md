@@ -22,11 +22,12 @@ Items below are planned, not claims of implemented functionality.
 - [x] Initial Alembic schema migration
 - [ ] Per-device MQTT identities and topic ACLs
 - [ ] Retention policies and migration rollback drills
+- [x] Shared admin-token gate for operator mutations (baseline only)
 
 ## Phase 2 — Operations dashboard
 - [ ] Interactive GIS map with PostGIS geometry and layer controls
 - [ ] Time-series charts and reservoir trend analysis
-- [ ] User authentication, roles and audit history
+- [ ] Individual user authentication, MFA, RBAC and audit history
 - [ ] Alert assignment, acknowledgement notes and notifications
 
 ## Phase 3 — Analytics and AI
