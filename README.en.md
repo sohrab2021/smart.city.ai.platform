@@ -6,7 +6,7 @@ A modular decision-support platform for connected infrastructure, starting with 
 - FastAPI asset and sensor registry for dams, reservoirs and gauging stations.
 - Telemetry ingestion with unit validation, quality/source metadata and idempotency keys.
 - PostgreSQL persistence and threshold-based warning alerts.
-- Alert lifecycle: open, acknowledged and resolved.
+- Alert lifecycle: open, acknowledged and resolved, with dashboard actions.
 - Next.js dashboard connected to the API, including asset/sensor registration and latest readings.
 - Automated backend tests and frontend type/build checks.
 

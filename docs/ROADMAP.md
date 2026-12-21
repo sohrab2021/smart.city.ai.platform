@@ -16,11 +16,12 @@ Items below are planned, not claims of implemented functionality.
 - [x] Observation persistence and data-quality/source/simulation metadata
 - [x] Threshold-based warning generation
 - [x] Alert lifecycle (open, acknowledged, resolved)
-- [x] Dashboard summary and latest observation feed
+- [x] Dashboard summary, latest observation feed and alert actions
 - [x] GeoJSON export for geolocated assets
 - [x] MQTT subscriber worker forwarding authenticated telemetry to the API
+- [x] Initial Alembic schema migration
 - [ ] Per-device MQTT identities and topic ACLs
-- [ ] Alembic migrations and retention policies
+- [ ] Retention policies and migration rollback drills
 
 ## Phase 2 — Operations dashboard
 - [ ] Interactive GIS map with PostGIS geometry and layer controls

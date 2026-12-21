@@ -5,15 +5,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from .database import Base, engine, get_db
+from .database import get_db
 from . import models, schemas
 
 app = FastAPI(title="Smart City AI Platform API", description="Human-reviewed decision support for smart water infrastructure.", version="0.2.0")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","), allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Ingest-Token"])
-
-@app.on_event("startup")
-def initialize_database():
-    Base.metadata.create_all(bind=engine)
 
 @app.get("/", tags=["system"])
 def root():

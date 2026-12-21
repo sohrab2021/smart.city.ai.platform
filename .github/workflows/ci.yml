@@ -21,6 +21,10 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r backend/requirements.txt
+      - run: alembic upgrade head
+        working-directory: backend
+        env:
+          DATABASE_URL: sqlite:///./migration-ci.db
       - run: pytest -q
         working-directory: backend
         env:

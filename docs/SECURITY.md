@@ -2,21 +2,22 @@
 
 ## Current baseline
 - No real API keys, passwords or certificates belong in Git.
-- .env, MQTT password files and private keys are ignored.
+- `.env`, MQTT password files, SQLite files and private keys are ignored.
 - PostgreSQL and MQTT host ports bind to loopback by default.
-- MQTT anonymous access is disabled.
-- CI uses read-only repository permissions.
-- The API currently exposes starter/health endpoints only; it is not production-ready.
+- MQTT anonymous access is disabled; the optional ingestion worker authenticates to the broker and API.
+- Telemetry ingestion supports `X-Ingest-Token`; production mode refuses ingestion when the token is not configured.
+- CI uses read-only repository permissions, tests backend behavior, checks frontend types/build and fails on moderate-or-higher npm advisories.
+- The starter API does not yet provide user login, role-based access or admin authorization. Keep it on a trusted network until those controls are implemented.
 
 ## Before production
-- Add user authentication, MFA for privileged roles and server-side authorization.
+- Add user authentication, MFA for privileged roles and server-side authorization for asset, sensor and alert writes.
 - Put public traffic behind TLS termination, rate limiting and a hardened reverse proxy.
 - Restrict database/broker network paths; rotate credentials and use a secret manager.
 - Configure MQTT TLS, per-device identities, topic ACLs and credential revocation.
-- Add database migrations, encrypted backups and tested restore procedures.
+- Configure encrypted backups, retention policies and tested restore procedures.
 - Add audit logs, security monitoring and dependency/image scanning.
 - Define data classification, retention, privacy and incident response.
 - Threat-model integrations and AI workflows; validate outputs and require human approval.
 
 ## Critical infrastructure boundary
-Never connect this starter platform directly to actuator networks. Do not implement autonomous commands to gates, pumps, valves or other critical equipment. Maintain separation from certified control and safety systems.
+Never connect this platform directly to actuator networks. Do not implement autonomous commands to gates, pumps, valves or other critical equipment. Maintain separation from certified control and safety systems.
