@@ -1,7 +1,10 @@
 def test_asset_sensor_telemetry_and_dashboard(client):
-    asset = client.post("/api/v1/assets", json={"code":"DAM-01","name":"سد آزمایشی","asset_type":"dam"})
+    asset = client.post("/api/v1/assets", json={"code":"DAM-01","name":"سد آزمایشی","asset_type":"dam","latitude":35.7,"longitude":51.4})
     assert asset.status_code == 201
     asset_id = asset.json()["id"]
+    geo = client.get("/api/v1/assets.geojson").json()
+    assert geo["type"] == "FeatureCollection"
+    assert geo["features"][0]["geometry"]["coordinates"] == [51.4, 35.7]
     sensor = client.post("/api/v1/sensors", json={"asset_id":asset_id,"code":"LEVEL-01","name":"تراز مخزن","kind":"water_level","unit":"m","min_value":0,"max_value":100})
     assert sensor.status_code == 201
     reading = {"sensor_code":"LEVEL-01","observed_at":"2026-12-22T10:00:00Z","value":101.5,"unit":"m","quality":"good","source":"test-device","is_simulated":True,"event_id":"evt-001"}
@@ -32,3 +35,12 @@ def test_alert_can_be_acknowledged_and_resolved(client):
     alert = client.get("/api/v1/alerts").json()[0]
     updated = client.patch(f"/api/v1/alerts/{alert['id']}", json={"state":"acknowledged"})
     assert updated.status_code == 200 and updated.json()["state"] == "acknowledged"
+
+def test_event_id_cannot_be_reused_for_another_sensor(client):
+    a = client.post("/api/v1/assets", json={"code":"DAM-04","name":"سد چهارم"}).json()
+    for code in ("LEVEL-A", "LEVEL-B"):
+        client.post("/api/v1/sensors", json={"asset_id":a["id"],"code":code,"name":code,"kind":"level","unit":"m"})
+    body = {"sensor_code":"LEVEL-A","observed_at":"2026-12-22T10:00:00Z","value":4,"unit":"m","event_id":"same-id"}
+    assert client.post("/api/v1/telemetry", json=body).status_code == 201
+    body["sensor_code"] = "LEVEL-B"
+    assert client.post("/api/v1/telemetry", json=body).status_code == 409

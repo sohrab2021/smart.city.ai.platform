@@ -43,6 +43,21 @@ def create_asset(payload: schemas.AssetCreate, db: Session = Depends(get_db)):
         raise HTTPException(409, "asset code already exists") from exc
     return item
 
+@app.get("/api/v1/assets.geojson", tags=["assets"])
+def assets_geojson(db: Session = Depends(get_db)):
+    assets = db.scalars(select(models.Asset).where(models.Asset.latitude.is_not(None), models.Asset.longitude.is_not(None))).all()
+    return {
+        "type": "FeatureCollection",
+        "features": [
+            {
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [asset.longitude, asset.latitude]},
+                "properties": {"id": asset.id, "code": asset.code, "name": asset.name, "asset_type": asset.asset_type, "status": asset.status},
+            }
+            for asset in assets
+        ],
+    }
+
 @app.get("/api/v1/assets", response_model=list[schemas.AssetRead], tags=["assets"])
 def list_assets(limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
     return db.scalars(select(models.Asset).order_by(models.Asset.name).limit(limit)).all()

@@ -4,15 +4,14 @@
 
 [English](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Roadmap](docs/ROADMAP.md) · [Security](docs/SECURITY.md)
 
-## وضعیت نسخه 0.2 — Water Data MVP
+## نسخه 0.2 — MVP داده‌های آب
 - API واقعی FastAPI برای ثبت دارایی، سد، مخزن، ایستگاه و حسگر
 - دریافت تله‌متری، کنترل واحد اندازه‌گیری، کیفیت و منشأ داده و جلوگیری از ثبت تکراری
 - ذخیره مشاهدات در PostgreSQL و تولید هشدار هنگام خروج از آستانه تعریف‌شده
 - چرخه وضعیت هشدار: باز، بررسی‌شده و رفع‌شده
 - داشبورد متصل به API با ثبت دارایی و حسگر و نمایش آخرین داده‌ها
-- تست خودکار Backend و ساخت داشبورد در CI
-
-این نسخه هنوز اتصال مستقیم MQTT، GIS عملیاتی، ورود کاربران و مدل‌های AI را پیاده‌سازی نکرده است. تا زمانی که منبع واقعی متصل نشده، هیچ داده زنده‌ای تولید نمی‌شود.
+- خروجی GeoJSON برای دارایی‌های دارای مختصات
+- اتصال اختیاری MQTT از طریق worker مجزا
 
 ## اصول ایمنی و داده
 - سامانه تصمیم‌یار انسانی است؛ هیچ فرمانی به دریچه، پمپ، شیر یا تجهیزات حیاتی صادر نمی‌کند.
@@ -29,7 +28,7 @@ cd smart.city.ai.platform
 cp .env.example .env
 ```
 
-در `.env` یک رمز تصادفی طولانی برای PostgreSQL تعیین کنید و همان مقدار را در `DATABASE_URL` قرار دهید. فایل `.env` را commit نکنید.
+در `.env` یک رمز تصادفی طولانی برای PostgreSQL تعیین کنید و همان مقدار را در `DATABASE_URL` قرار دهید. یک مقدار تصادفی مستقل برای `INGEST_API_TOKEN` بسازید. فایل `.env` را commit نکنید.
 
 ```bash
 docker compose up --build -d
@@ -39,8 +38,8 @@ docker compose up --build -d
 - API: http://localhost:8000
 - مستندات تعاملی API: http://localhost:8000/docs
 
-## نمونه استفاده از API
-ابتدا یک دارایی و حسگر از طریق `/docs` یا درخواست HTTP بسازید. سپس نمونه زیر را با کد حسگر خود ارسال کنید:
+## نمونه ارسال تله‌متری
+ابتدا دارایی و حسگر را از طریق `/docs` ثبت کنید، سپس کد حسگر را در درخواست قرار دهید:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/telemetry \\
@@ -48,16 +47,31 @@ curl -X POST http://localhost:8000/api/v1/telemetry \\
   -d '{"sensor_code":"LEVEL-001","observed_at":"2026-12-22T10:00:00Z","value":12.4,"unit":"m","quality":"good","source":"field-device-01","is_simulated":false,"event_id":"device-01-000001"}'
 ```
 
-برای محیط واقعی، `INGEST_API_TOKEN` را در `.env` تنظیم و هدر `X-Ingest-Token` را ارسال کنید. مقادیر آزمایشی را با `is_simulated: true` بفرستید.
+اگر `INGEST_API_TOKEN` تنظیم شده است، هدر `-H 'X-Ingest-Token: YOUR_TOKEN'` را اضافه کنید. برای داده آزمایشی `is_simulated` را `true` قرار دهید.
 
-## MQTT
-Broker اختیاری و فقط با profile `iot` فعال می‌شود. برای ایجاد فایل رمز محلی از `mosquitto_passwd` استفاده کنید؛ این فایل در Git نادیده گرفته می‌شود. نسخه فعلی API هنوز subscriber متصل به MQTT ندارد؛ اتصال MQTT در نقشه راه است.
+## فعال‌سازی MQTT
+ابتدا در `.env` مقدارهای `MQTT_USERNAME`، `MQTT_PASSWORD` و `INGEST_API_TOKEN` را تنظیم کنید. سپس فایل رمز Mosquitto را بسازید:
+
+```bash
+mkdir -p infra/mosquitto
+docker run --rm -it --user root -v "$PWD/infra/mosquitto:/mosquitto/config" eclipse-mosquitto:2 mosquitto_passwd -c /mosquitto/config/passwordfile sensor_ingest
+docker run --rm --user root -v "$PWD/infra/mosquitto:/mosquitto/config" alpine chown 1883:1883 /mosquitto/config/passwordfile
+docker run --rm --user root -v "$PWD/infra/mosquitto:/mosquitto/config" alpine chmod 600 /mosquitto/config/passwordfile
+```
+
+رمزی که اینجا وارد می‌کنید باید با `MQTT_PASSWORD` در `.env` یکسان باشد و نام کاربری باید با `MQTT_USERNAME` یکسان باشد. فایل رمز را به Git اضافه نکنید. سپس:
+
+```bash
+docker compose --profile iot up --build -d
+```
+
+Worker به موضوع `smartcity/telemetry/SENSOR_CODE` گوش می‌دهد و payload JSON را به API می‌فرستد. قالب کامل پیام در [راهنمای یکپارچه‌سازی](docs/INTEGRATIONS.md) آمده است. پروفایل پایه MQTT برای آزمایش شبکه محلی است؛ برای محیط واقعی TLS، هویت مستقل هر دستگاه و ACL موضوعی ضروری است.
 
 ## توسعه محلی
 Backend: Python 3.12، نصب `backend/requirements.txt` و اجرای `pytest -q` از مسیر backend.
 Frontend: Node.js 22، اجرای `npm install` و `npm run typecheck` و `npm run build` از مسیر frontend.
 
-## امنیت
-این پروژه جایگزین ICS/SCADA یا سامانه‌های ایمنی نیست. قبل از استفاده عملیاتی، احراز هویت کاربران، TLS، مهاجرت دیتابیس، پشتیبان‌گیری، پایش و بررسی امنیتی باید تکمیل شود.
+## محدودیت‌های نسخه
+ورود کاربران و نقش‌ها، نقشه تعاملی GIS، نمودارهای سری زمانی، مهاجرت Alembic، پایش تولیدی و مدل‌های AI هنوز تکمیل نشده‌اند. تا اتصال منبع میدانی معتبر، سامانه داده زنده تولید نمی‌کند. این پروژه جایگزین ICS/SCADA یا سامانه‌های ایمنی نیست.
 
 مجوز: [MIT](LICENSE)

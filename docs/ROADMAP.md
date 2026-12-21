@@ -6,7 +6,7 @@ Items below are planned, not claims of implemented functionality.
 - [x] Repository documentation and conventions
 - [x] FastAPI API and Next.js dashboard foundation
 - [x] PostgreSQL/PostGIS container foundation
-- [x] Optional authenticated MQTT profile
+- [x] Optional authenticated MQTT broker profile
 - [x] CI for backend tests and frontend build
 
 ## Phase 1 — Water data MVP (implemented baseline)
@@ -17,7 +17,9 @@ Items below are planned, not claims of implemented functionality.
 - [x] Threshold-based warning generation
 - [x] Alert lifecycle (open, acknowledged, resolved)
 - [x] Dashboard summary and latest observation feed
-- [ ] MQTT subscriber worker and device-specific topic ACLs
+- [x] GeoJSON export for geolocated assets
+- [x] MQTT subscriber worker forwarding authenticated telemetry to the API
+- [ ] Per-device MQTT identities and topic ACLs
 - [ ] Alembic migrations and retention policies
 
 ## Phase 2 — Operations dashboard

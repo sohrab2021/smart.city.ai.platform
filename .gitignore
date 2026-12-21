@@ -4,6 +4,8 @@
 **/passwordfile
 **/*.pem
 **/*.key
+*.db
+.coverage
 __pycache__/
 *.py[cod]
 .pytest_cache/

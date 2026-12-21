@@ -2,13 +2,31 @@
 
 Integrations should be isolated adapters with explicit contracts, timeouts, retries, provenance and least-privilege credentials. Upstream projects are references; their source code is not copied into this repository.
 
-## IoT
-- MQTT / Eclipse Mosquitto: authenticated local broker profile is included. Define topic namespaces, payload schemas, device identity, replay protection and TLS before production.
-- ThingsBoard: candidate device-management and telemetry integration. Use documented APIs and scoped credentials; it is not installed by this Compose stack.
+## MQTT telemetry — implemented baseline
+When the Compose `iot` profile is enabled, Mosquitto and a dedicated Python ingestion worker start. The worker subscribes to `<MQTT_TOPIC_PREFIX>/telemetry/+`; the final topic segment is the registered sensor code. The worker forwards JSON payloads to the protected API using `INGEST_API_TOKEN`.
+
+Example topic: `smartcity/telemetry/LEVEL-001`
+
+Example payload:
+```json
+{
+  "observed_at": "2026-12-22T10:00:00Z",
+  "value": 12.45,
+  "unit": "m",
+  "quality": "good",
+  "source": "field-gateway-01",
+  "is_simulated": false,
+  "event_id": "gateway-01-sequence-0001"
+}
+```
+
+Create the MQTT broker password file and configure the same username/password in `.env` before enabling the profile. The password file is local-only and must never be committed. Production deployments should add TLS, per-device identities and topic ACLs; this starter profile uses a single ingestion identity.
+
+## ThingsBoard
+ThingsBoard remains a candidate device-management and telemetry integration. It is not included in this Compose stack. An adapter should use documented APIs and scoped credentials.
 
 ## Geospatial and data
-- PostgreSQL/PostGIS provides the spatial storage foundation.
-- External GIS services should be read-only initially. Record coordinate reference systems and data licensing.
+PostgreSQL/PostGIS provides the spatial storage foundation. The current API exposes asset coordinates and a GeoJSON FeatureCollection endpoint; full GIS layers and spatial analysis are future work. External GIS services should be read-only initially. Record coordinate reference systems and data licensing.
 
 ## AI provider adapters (planned)
 Hosted APIs such as OpenAI, Gemini and Claude, and local runtimes such as Ollama/Qwen, may be evaluated behind a provider-neutral interface. Keep keys in a secret manager or runtime environment, never source control. Require validation, timeouts, cost limits and human review. RAG must enforce document permissions and cite source passages.

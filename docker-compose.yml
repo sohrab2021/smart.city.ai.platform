@@ -49,6 +49,22 @@ services:
       - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
       - ./infra/mosquitto/passwordfile:/mosquitto/config/passwordfile:ro
       - mosquitto_data:/mosquitto/data
+  mqtt-ingestor:
+    build: ./backend
+    profiles: ["iot"]
+    restart: unless-stopped
+    command: ["python", "-m", "app.mqtt_worker"]
+    environment:
+      API_URL: http://api:8000
+      MQTT_HOST: mqtt
+      MQTT_PORT: 1883
+      MQTT_USERNAME: ${MQTT_USERNAME:-}
+      MQTT_PASSWORD: ${MQTT_PASSWORD:-}
+      MQTT_TOPIC_PREFIX: ${MQTT_TOPIC_PREFIX:-smartcity}
+      INGEST_API_TOKEN: ${INGEST_API_TOKEN:-}
+    depends_on:
+      mqtt: {condition: service_started}
+      api: {condition: service_healthy}
 volumes:
   postgres_data:
   mosquitto_data:
