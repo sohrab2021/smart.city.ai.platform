@@ -2,38 +2,42 @@
 
 Items below are planned, not claims of implemented functionality.
 
-## Phase 0 — Foundation (current)
+## Phase 0 — Foundation (complete)
 - [x] Repository documentation and conventions
-- [x] FastAPI health API and starter dashboard
+- [x] FastAPI API and Next.js dashboard foundation
 - [x] PostgreSQL/PostGIS container foundation
 - [x] Optional authenticated MQTT profile
-- [x] Backend tests and frontend CI checks
+- [x] CI for backend tests and frontend build
 
-## Phase 1 — Reliable water data
-- [ ] Asset, station, sensor and observation schemas
-- [ ] Database migrations and repository layer
-- [ ] Authenticated telemetry ingestion and idempotency
-- [ ] Units, validation, quality flags and provenance
-- [ ] Clearly labeled synthetic fixtures
+## Phase 1 — Water data MVP (implemented baseline)
+- [x] Asset registry API
+- [x] Sensor registry API with measurement units and thresholds
+- [x] Telemetry ingestion API with token option and idempotency key
+- [x] Observation persistence and data-quality/source/simulation metadata
+- [x] Threshold-based warning generation
+- [x] Alert lifecycle (open, acknowledged, resolved)
+- [x] Dashboard summary and latest observation feed
+- [ ] MQTT subscriber worker and device-specific topic ACLs
+- [ ] Alembic migrations and retention policies
 
 ## Phase 2 — Operations dashboard
-- [ ] Asset registry and role-based access
-- [ ] Reservoir/station maps using PostGIS
-- [ ] Time-series charts for levels, rainfall and flow
-- [ ] Alert lifecycle and audit history
+- [ ] Interactive GIS map with PostGIS geometry and layer controls
+- [ ] Time-series charts and reservoir trend analysis
+- [ ] User authentication, roles and audit history
+- [ ] Alert assignment, acknowledgement notes and notifications
 
 ## Phase 3 — Analytics and AI
-- [ ] Threshold rules and anomaly detection
 - [ ] Forecasting with backtesting and uncertainty
-- [ ] OCR/RAG with source citations and access filtering
+- [ ] Anomaly detection and rule configuration
+- [ ] OCR/RAG with source citations and document access filtering
 - [ ] Computer vision with human review
-- [ ] Model evaluation and drift monitoring
+- [ ] Model evaluation, monitoring and drift detection
 
-## Phase 4 — Integrations and scale
+## Phase 4 — Integrations and production readiness
 - [ ] ThingsBoard and external GIS adapters
-- [ ] Weather/hydrology providers
-- [ ] Observability, backups and disaster-recovery drills
-- [ ] Multi-tenant boundaries and deployment hardening
+- [ ] Weather/hydrology data providers
+- [ ] TLS, secret manager, backups and disaster-recovery drills
+- [ ] Security review, load tests and observability
 
 ## Non-goals
 Autonomous control of critical infrastructure, replacement of certified SCADA/ICS systems, and unreviewed AI-generated operational commands.

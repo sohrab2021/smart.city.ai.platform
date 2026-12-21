@@ -1,14 +1,22 @@
 # Smart City AI Platform
 
-A modular, AI-assisted decision-support platform for connected infrastructure, starting with **Smart Water & Dams**.
+A modular decision-support platform for connected infrastructure, starting with **Smart Water & Dams**.
 
-- Water-first: reservoirs, gauging stations, rainfall, inflow/outflow and alerts.
-- Human-in-the-loop: no autonomous commands to gates, pumps, valves or critical infrastructure.
-- Secure by default: no secrets in Git, authenticated MQTT and localhost-only service ports.
-- Data honesty: simulated/demo data must never be presented as live telemetry.
+## Version 0.2 — Water Data MVP
+- FastAPI asset and sensor registry for dams, reservoirs and gauging stations.
+- Telemetry ingestion with unit validation, quality/source metadata and idempotency keys.
+- PostgreSQL persistence and threshold-based warning alerts.
+- Alert lifecycle: open, acknowledged and resolved.
+- Next.js dashboard connected to the API, including asset/sensor registration and latest readings.
+- Automated backend tests and frontend type/build checks.
 
-## Version 0.1 status
-This release provides a FastAPI health API, a Next.js starter dashboard, PostgreSQL/PostGIS, optional authenticated Mosquitto configuration, Docker Compose and CI. Persistent telemetry ingestion, user authentication, operational GIS and AI pipelines are future milestones. This is not an operational dam-control system and provides no live sensor data.
+MQTT ingestion, operational GIS, user authentication and AI models are not implemented yet. No live data is fabricated when no field source is connected.
+
+## Safety and data integrity
+- Human-in-the-loop decision support only; no commands are sent to gates, pumps, valves or critical equipment.
+- Simulated observations remain explicitly labeled.
+- Each observation stores timestamp, unit, quality and source.
+- In production, telemetry ingestion is disabled unless `INGEST_API_TOKEN` is configured.
 
 ## Quick start
 Requirements: Git, Docker Engine and Docker Compose.
@@ -19,23 +27,18 @@ cd smart.city.ai.platform
 cp .env.example .env
 ```
 
-Set a long random PostgreSQL password in .env and use the same value in DATABASE_URL. Never commit .env.
+Set a high-entropy PostgreSQL password in `.env` and use the same value in `DATABASE_URL`. Never commit `.env`.
 
 ```bash
 docker compose up --build -d
-docker compose ps
 ```
 
 Dashboard: http://localhost:3000 · API: http://localhost:8000 · OpenAPI: http://localhost:8000/docs
 
-## Optional MQTT
-Create infra/mosquitto/passwordfile with mosquitto_passwd, then run docker compose --profile iot up -d mqtt. Use TLS, network restrictions and credential rotation before remote or production exposure.
+## Telemetry example
+Create an asset and sensor first, then post a reading to `/api/v1/telemetry`. Include `X-Ingest-Token` when `INGEST_API_TOKEN` is configured. Use `is_simulated: true` for test data and a unique `event_id` for retry-safe ingestion.
 
-## Local development
-Backend: install backend/requirements.txt, run pytest -q, then uvicorn app.main:app --reload.
-Frontend: run npm install, npm run typecheck and npm run dev from frontend/.
+## Current limitations
+The optional Mosquitto service is not yet connected to an ingestion worker. GIS maps, authentication, Alembic migrations, time-series analytics and AI inference remain roadmap work. This project is not an ICS/SCADA system and must not control critical infrastructure.
 
-## Safety
-This is a decision-support platform, not an industrial control system (ICS/SCADA). It must not issue autonomous control commands or replace existing safety systems. Data products must expose provenance, timestamp, quality and live-versus-simulated status.
-
-Contributions: [CONTRIBUTING](docs/CONTRIBUTING.md). License: MIT.
+License: MIT.

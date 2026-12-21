@@ -1,18 +1,143 @@
-from fastapi import FastAPI
+import os
+from datetime import datetime, timezone
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from .database import Base, engine, get_db
+from . import models, schemas
 
-app = FastAPI(title="Smart City AI Platform API", description="Decision support for smart water infrastructure and connected cities.", version="0.1.0")
-app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:3000"], allow_credentials=False, allow_methods=["GET"], allow_headers=["Content-Type"])
+app = FastAPI(title="Smart City AI Platform API", description="Human-reviewed decision support for smart water infrastructure.", version="0.2.0")
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","), allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Ingest-Token"])
+
+@app.on_event("startup")
+def initialize_database():
+    Base.metadata.create_all(bind=engine)
 
 @app.get("/", tags=["system"])
-def root() -> dict[str, str]:
-    return {"name": "Smart City AI Platform", "focus": "Smart Water & Dams", "status": "foundation", "docs": "/docs"}
+def root():
+    return {"name": "Smart City AI Platform", "focus": "Smart Water & Dams", "version": app.version, "docs": "/docs"}
 
 @app.get("/health/live", tags=["health"])
-def liveness() -> dict[str, str]:
+def liveness():
     return {"status": "alive"}
 
 @app.get("/health/ready", tags=["health"])
-def readiness() -> dict[str, str]:
-    # Add dependency probes when database and broker adapters are implemented.
-    return {"status": "ready", "dependencies": "not_yet_probed"}
+def readiness(db: Session = Depends(get_db)):
+    try:
+        db.execute(select(1))
+        return {"status": "ready", "database": "reachable"}
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="database unavailable") from exc
+
+@app.post("/api/v1/assets", response_model=schemas.AssetRead, status_code=201, tags=["assets"])
+def create_asset(payload: schemas.AssetCreate, db: Session = Depends(get_db)):
+    item = models.Asset(**payload.model_dump())
+    db.add(item)
+    try:
+        db.commit()
+        db.refresh(item)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "asset code already exists") from exc
+    return item
+
+@app.get("/api/v1/assets", response_model=list[schemas.AssetRead], tags=["assets"])
+def list_assets(limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
+    return db.scalars(select(models.Asset).order_by(models.Asset.name).limit(limit)).all()
+
+@app.post("/api/v1/sensors", response_model=schemas.SensorRead, status_code=201, tags=["sensors"])
+def create_sensor(payload: schemas.SensorCreate, db: Session = Depends(get_db)):
+    if not db.get(models.Asset, payload.asset_id):
+        raise HTTPException(404, "asset not found")
+    item = models.Sensor(**payload.model_dump())
+    db.add(item)
+    try:
+        db.commit()
+        db.refresh(item)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "sensor code already exists") from exc
+    return item
+
+@app.get("/api/v1/sensors", response_model=list[schemas.SensorRead], tags=["sensors"])
+def list_sensors(asset_id: int | None = None, limit: int = Query(200, ge=1, le=1000), db: Session = Depends(get_db)):
+    query = select(models.Sensor).order_by(models.Sensor.name).limit(limit)
+    if asset_id is not None:
+        query = query.where(models.Sensor.asset_id == asset_id)
+    return db.scalars(query).all()
+
+@app.post("/api/v1/telemetry", response_model=schemas.ObservationRead, status_code=201, tags=["telemetry"])
+def ingest_telemetry(payload: schemas.TelemetryIn, x_ingest_token: str | None = Header(default=None), db: Session = Depends(get_db)):
+    expected = os.getenv("INGEST_API_TOKEN")
+    if os.getenv("ENVIRONMENT", "development").lower() == "production" and not expected:
+        raise HTTPException(503, "telemetry ingestion is not configured")
+    if expected and x_ingest_token != expected:
+        raise HTTPException(401, "invalid ingestion token")
+    sensor = db.scalar(select(models.Sensor).where(models.Sensor.code == payload.sensor_code))
+    if not sensor:
+        raise HTTPException(404, "sensor not found")
+    if sensor.status != "active":
+        raise HTTPException(409, "sensor is not active")
+    if sensor.unit != payload.unit:
+        raise HTTPException(422, f"unit mismatch; expected {sensor.unit}")
+    if payload.event_id:
+        existing = db.scalar(select(models.Observation).where(models.Observation.external_id == payload.event_id))
+        if existing:
+            if existing.sensor_id != sensor.id:
+                raise HTTPException(409, "event_id already belongs to another sensor")
+            return existing
+    observed_at = payload.observed_at
+    if observed_at.tzinfo is None:
+        observed_at = observed_at.replace(tzinfo=timezone.utc)
+    item = models.Observation(sensor_id=sensor.id, external_id=payload.event_id, observed_at=observed_at, value=payload.value, unit=payload.unit, quality=payload.quality, source=payload.source, is_simulated=payload.is_simulated)
+    db.add(item)
+    sensor.last_seen_at = datetime.now(timezone.utc)
+    try:
+        db.flush()
+        out_of_range = (sensor.min_value is not None and payload.value < sensor.min_value) or (sensor.max_value is not None and payload.value > sensor.max_value)
+        if out_of_range:
+            db.add(models.Alert(asset_id=sensor.asset_id, sensor_id=sensor.id, severity="warning", title=f"مقدار خارج از محدوده: {sensor.name}", description=f"دریافت {payload.value} {payload.unit}؛ محدوده مجاز {sensor.min_value} تا {sensor.max_value}.", is_simulated=payload.is_simulated))
+        db.commit()
+        db.refresh(item)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "duplicate telemetry event") from exc
+    return item
+
+@app.get("/api/v1/observations", response_model=list[schemas.ObservationRead], tags=["telemetry"])
+def list_observations(sensor_id: int | None = None, limit: int = Query(100, ge=1, le=1000), db: Session = Depends(get_db)):
+    query = select(models.Observation).order_by(models.Observation.observed_at.desc()).limit(limit)
+    if sensor_id is not None:
+        query = query.where(models.Observation.sensor_id == sensor_id)
+    return db.scalars(query).all()
+
+@app.get("/api/v1/alerts", response_model=list[schemas.AlertRead], tags=["alerts"])
+def list_alerts(state: str | None = Query(None, pattern="^(open|acknowledged|resolved)$"), limit: int = Query(100, ge=1, le=500), db: Session = Depends(get_db)):
+    query = select(models.Alert).order_by(models.Alert.created_at.desc()).limit(limit)
+    if state:
+        query = query.where(models.Alert.state == state)
+    return db.scalars(query).all()
+
+@app.patch("/api/v1/alerts/{alert_id}", response_model=schemas.AlertRead, tags=["alerts"])
+def update_alert(alert_id: int, payload: schemas.AlertStateUpdate, db: Session = Depends(get_db)):
+    item = db.get(models.Alert, alert_id)
+    if not item:
+        raise HTTPException(404, "alert not found")
+    item.state = payload.state
+    db.commit()
+    db.refresh(item)
+    return item
+
+@app.get("/api/v1/dashboard", tags=["dashboard"])
+def dashboard(db: Session = Depends(get_db)):
+    assets = db.scalar(select(func.count()).select_from(models.Asset)) or 0
+    sensors = db.scalar(select(func.count()).select_from(models.Sensor)) or 0
+    observations = db.scalar(select(func.count()).select_from(models.Observation)) or 0
+    open_alerts = db.scalar(select(func.count()).select_from(models.Alert).where(models.Alert.state == "open")) or 0
+    latest = db.execute(select(models.Observation, models.Sensor.name.label("sensor_name"), models.Sensor.code.label("sensor_code"), models.Asset.name.label("asset_name")).join(models.Sensor, models.Observation.sensor_id == models.Sensor.id).join(models.Asset, models.Sensor.asset_id == models.Asset.id).order_by(models.Observation.observed_at.desc()).limit(8)).all()
+    simulated_count = db.scalar(select(func.count()).select_from(models.Observation).where(models.Observation.is_simulated.is_(True))) or 0
+    live_count = observations - simulated_count
+    data_mode = "mixed" if simulated_count and live_count else ("simulated" if simulated_count else ("live" if live_count else "empty"))
+    return {"counts": {"assets": assets, "sensors": sensors, "observations": observations, "open_alerts": open_alerts}, "latest_observations": [{"id": row.Observation.id, "asset_name": row.asset_name, "sensor_name": row.sensor_name, "sensor_code": row.sensor_code, "value": row.Observation.value, "unit": row.Observation.unit, "observed_at": row.Observation.observed_at.isoformat(), "quality": row.Observation.quality, "is_simulated": row.Observation.is_simulated} for row in latest], "data_mode": data_mode}

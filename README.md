@@ -2,30 +2,23 @@
 
 **پلتفرم ماژولار هوش مصنوعی برای زیرساخت شهری؛ شروع با آب و سدها (Smart Water & Dams).**
 
-[English](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [Roadmap](docs/ROADMAP.md) · [Security](docs/SECURITY.md)
+[English](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Roadmap](docs/ROADMAP.md) · [Security](docs/SECURITY.md)
 
-## چشم‌انداز
-محیط تصمیم‌یار برای پایش و تحلیل منابع آب، سدها، ایستگاه‌های سنجش، بارندگی، ورودی/خروجی مخازن و سپس سایر زیرساخت‌های شهری.
+## وضعیت نسخه 0.2 — Water Data MVP
+- API واقعی FastAPI برای ثبت دارایی، سد، مخزن، ایستگاه و حسگر
+- دریافت تله‌متری، کنترل واحد اندازه‌گیری، کیفیت و منشأ داده و جلوگیری از ثبت تکراری
+- ذخیره مشاهدات در PostgreSQL و تولید هشدار هنگام خروج از آستانه تعریف‌شده
+- چرخه وضعیت هشدار: باز، بررسی‌شده و رفع‌شده
+- داشبورد متصل به API با ثبت دارایی و حسگر و نمایش آخرین داده‌ها
+- تست خودکار Backend و ساخت داشبورد در CI
 
-### اصول
-- آب و سدها اولویت نخست هستند.
-- سامانه تصمیم‌یار است؛ هیچ فرمان خودکاری برای دریچه، پمپ، شیر یا تجهیزات حیاتی صادر نمی‌کند.
-- داده نمایشی یا شبیه‌سازی‌شده هرگز داده زنده معرفی نمی‌شود.
-- کلیدها و رمزها در Git قرار نمی‌گیرند؛ MQTT با احراز هویت فعال می‌شود.
-- معماری مرحله‌ای و سبک برای سرورهای محدود در نظر گرفته می‌شود.
+این نسخه هنوز اتصال مستقیم MQTT، GIS عملیاتی، ورود کاربران و مدل‌های AI را پیاده‌سازی نکرده است. تا زمانی که منبع واقعی متصل نشده، هیچ داده زنده‌ای تولید نمی‌شود.
 
-## وضعیت نسخه 0.1
-این نسخه پایه اجرایی شامل API سلامت FastAPI، داشبورد اولیه Next.js، PostgreSQL/PostGIS، پیکربندی اختیاری MQTT و CI است. ذخیره‌سازی تله‌متری، احراز هویت کاربران، GIS عملیاتی و مدل‌های AI هنوز پیاده‌سازی نشده‌اند؛ این نسخه سامانه عملیاتی سد یا منبع داده زنده نیست.
-
-## فناوری‌ها
-| لایه | فناوری | وضعیت |
-|---|---|---|
-| API | Python, FastAPI | پایه سلامت |
-| Dashboard | Next.js, TypeScript | پوسته اولیه |
-| Data | PostgreSQL, PostGIS | سرویس دیتابیس |
-| IoT | Mosquitto, MQTT | اختیاری و احراز هویت‌شده |
-| AI | RAG، بینایی ماشین، مدل‌های ابری/محلی | نقشه راه |
-| Delivery | Docker Compose, GitHub Actions | پیکربندی پایه |
+## اصول ایمنی و داده
+- سامانه تصمیم‌یار انسانی است؛ هیچ فرمانی به دریچه، پمپ، شیر یا تجهیزات حیاتی صادر نمی‌کند.
+- داده آزمایشی با برچسب مشخص ذخیره و نمایش داده می‌شود.
+- برای هر مشاهده، زمان، واحد، کیفیت و منبع داده نگهداری می‌شود.
+- در محیط production، دریافت تله‌متری بدون `INGEST_API_TOKEN` فعال نمی‌شود.
 
 ## شروع سریع
 نیازمند Git، Docker Engine و Docker Compose است.
@@ -36,32 +29,35 @@ cd smart.city.ai.platform
 cp .env.example .env
 ```
 
-در .env یک رمز تصادفی و طولانی برای PostgreSQL تعیین کنید و همان مقدار را در DATABASE_URL نیز قرار دهید. فایل .env را commit نکنید.
+در `.env` یک رمز تصادفی طولانی برای PostgreSQL تعیین کنید و همان مقدار را در `DATABASE_URL` قرار دهید. فایل `.env` را commit نکنید.
 
 ```bash
 docker compose up --build -d
-docker compose ps
 ```
 
 - داشبورد: http://localhost:3000
 - API: http://localhost:8000
-- مستندات API: http://localhost:8000/docs
+- مستندات تعاملی API: http://localhost:8000/docs
 
-### فعال‌سازی MQTT
-ابتدا فایل رمز محلی بسازید؛ این فایل در Git نادیده گرفته می‌شود:
+## نمونه استفاده از API
+ابتدا یک دارایی و حسگر از طریق `/docs` یا درخواست HTTP بسازید. سپس نمونه زیر را با کد حسگر خود ارسال کنید:
 
 ```bash
-docker run --rm -it -v "$PWD/infra/mosquitto:/mosquitto/config" eclipse-mosquitto:2 mosquitto_passwd -c /mosquitto/config/passwordfile sensor_ingest
-docker compose --profile iot up -d mqtt
+curl -X POST http://localhost:8000/api/v1/telemetry \\
+  -H 'Content-Type: application/json' \\
+  -d '{"sensor_code":"LEVEL-001","observed_at":"2026-12-22T10:00:00Z","value":12.4,"unit":"m","quality":"good","source":"field-device-01","is_simulated":false,"event_id":"device-01-000001"}'
 ```
 
-برای production، TLS، محدودیت شبکه و چرخش رمز ضروری است.
+برای محیط واقعی، `INGEST_API_TOKEN` را در `.env` تنظیم و هدر `X-Ingest-Token` را ارسال کنید. مقادیر آزمایشی را با `is_simulated: true` بفرستید.
 
-## توسعه
-Backend: از backend، محیط مجازی Python بسازید، requirements.txt را نصب و pytest -q را اجرا کنید.
-Frontend: از frontend، npm install و npm run typecheck و npm run dev را اجرا کنید.
+## MQTT
+Broker اختیاری و فقط با profile `iot` فعال می‌شود. برای ایجاد فایل رمز محلی از `mosquitto_passwd` استفاده کنید؛ این فایل در Git نادیده گرفته می‌شود. نسخه فعلی API هنوز subscriber متصل به MQTT ندارد؛ اتصال MQTT در نقشه راه است.
 
-## ایمنی
-این پروژه جایگزین ICS/SCADA یا سامانه‌های ایمنی نیست. هیچ کنترل خودکاری بر زیرساخت حیاتی مجاز نیست. هر داده باید منشأ، زمان، کیفیت و وضعیت زنده/شبیه‌سازی را مشخص کند.
+## توسعه محلی
+Backend: Python 3.12، نصب `backend/requirements.txt` و اجرای `pytest -q` از مسیر backend.
+Frontend: Node.js 22، اجرای `npm install` و `npm run typecheck` و `npm run build` از مسیر frontend.
 
-راهنمای مشارکت: [CONTRIBUTING](docs/CONTRIBUTING.md) · مجوز: [MIT](LICENSE)
+## امنیت
+این پروژه جایگزین ICS/SCADA یا سامانه‌های ایمنی نیست. قبل از استفاده عملیاتی، احراز هویت کاربران، TLS، مهاجرت دیتابیس، پشتیبان‌گیری، پایش و بررسی امنیتی باید تکمیل شود.
+
+مجوز: [MIT](LICENSE)
