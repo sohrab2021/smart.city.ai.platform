@@ -1,4 +1,5 @@
 import os
+import secrets
 from datetime import datetime, timezone
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,7 +10,19 @@ from .database import get_db
 from . import models, schemas
 
 app = FastAPI(title="Smart City AI Platform API", description="Human-reviewed decision support for smart water infrastructure.", version="0.2.0")
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","), allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Ingest-Token"])
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:3000").split(","), allow_credentials=False, allow_methods=["GET", "POST", "PATCH"], allow_headers=["Content-Type", "X-Ingest-Token", "X-Admin-Token"])
+
+def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
+    """Shared-token guard for operator mutations; production fails closed."""
+    expected = os.getenv("ADMIN_API_TOKEN")
+    production = os.getenv("ENVIRONMENT", "development").lower() == "production"
+    if not expected:
+        if production:
+            raise HTTPException(503, "admin access is not configured")
+        return
+    if not x_admin_token or not secrets.compare_digest(x_admin_token, expected):
+        raise HTTPException(401, "invalid admin token")
+
 
 @app.get("/", tags=["system"])
 def root():
@@ -28,7 +41,7 @@ def readiness(db: Session = Depends(get_db)):
         raise HTTPException(status_code=503, detail="database unavailable") from exc
 
 @app.post("/api/v1/assets", response_model=schemas.AssetRead, status_code=201, tags=["assets"])
-def create_asset(payload: schemas.AssetCreate, db: Session = Depends(get_db)):
+def create_asset(payload: schemas.AssetCreate, db: Session = Depends(get_db), _admin: None = Depends(require_admin)):
     item = models.Asset(**payload.model_dump())
     db.add(item)
     try:
@@ -59,7 +72,7 @@ def list_assets(limit: int = Query(100, ge=1, le=500), db: Session = Depends(get
     return db.scalars(select(models.Asset).order_by(models.Asset.name).limit(limit)).all()
 
 @app.post("/api/v1/sensors", response_model=schemas.SensorRead, status_code=201, tags=["sensors"])
-def create_sensor(payload: schemas.SensorCreate, db: Session = Depends(get_db)):
+def create_sensor(payload: schemas.SensorCreate, db: Session = Depends(get_db), _admin: None = Depends(require_admin)):
     if not db.get(models.Asset, payload.asset_id):
         raise HTTPException(404, "asset not found")
     item = models.Sensor(**payload.model_dump())
@@ -132,7 +145,7 @@ def list_alerts(state: str | None = Query(None, pattern="^(open|acknowledged|res
     return db.scalars(query).all()
 
 @app.patch("/api/v1/alerts/{alert_id}", response_model=schemas.AlertRead, tags=["alerts"])
-def update_alert(alert_id: int, payload: schemas.AlertStateUpdate, db: Session = Depends(get_db)):
+def update_alert(alert_id: int, payload: schemas.AlertStateUpdate, db: Session = Depends(get_db), _admin: None = Depends(require_admin)):
     item = db.get(models.Alert, alert_id)
     if not item:
         raise HTTPException(404, "alert not found")

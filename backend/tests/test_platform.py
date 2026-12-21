@@ -44,3 +44,19 @@ def test_event_id_cannot_be_reused_for_another_sensor(client):
     assert client.post("/api/v1/telemetry", json=body).status_code == 201
     body["sensor_code"] = "LEVEL-B"
     assert client.post("/api/v1/telemetry", json=body).status_code == 409
+
+def test_admin_mutations_require_token_when_configured(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ADMIN_API_TOKEN", "test-admin-secret")
+    payload = {"code": "SECURE-01", "name": "دارایی امن"}
+    assert client.post("/api/v1/assets", json=payload).status_code == 401
+    assert client.post("/api/v1/assets", json=payload, headers={"X-Admin-Token": "wrong"}).status_code == 401
+    response = client.post("/api/v1/assets", json=payload, headers={"X-Admin-Token": "test-admin-secret"})
+    assert response.status_code == 201
+
+
+def test_production_fails_closed_without_admin_token(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.delenv("ADMIN_API_TOKEN", raising=False)
+    response = client.post("/api/v1/assets", json={"code": "LOCKED-01", "name": "قفل‌شده"})
+    assert response.status_code == 503
