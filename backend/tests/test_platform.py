@@ -175,3 +175,53 @@ def test_hydrology_import_rejects_missing_event_id(client):
     sensor = client.post("/api/v1/sensors", json={"asset_id":asset["id"],"code":"HY-FLOW-02","name":"دبی","kind":"flow","unit":"m3/s"}).json()
     result=client.post("/api/v1/hydrology/import",json={"records":[{"sensor_code":sensor["code"],"observed_at":"2026-12-01T00:00:00Z","value":1,"unit":"m3/s"}]})
     assert result.status_code == 422
+
+
+def test_operator_can_enter_manual_observation_with_attribution(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ADMIN_API_TOKEN", "operator-test-token")
+    headers = {"X-Admin-Token": "operator-test-token"}
+    asset = client.post("/api/v1/assets", json={"code": "MANUAL-01", "name": "دارایی اپراتوری"}, headers=headers).json()
+    sensor = client.post("/api/v1/sensors", json={
+        "asset_id": asset["id"], "code": "MANUAL-LVL-01", "name": "تراز دستی",
+        "kind": "water_level", "unit": "m", "min_value": 0, "max_value": 20
+    }, headers=headers).json()
+    denied = client.post("/api/v1/observations/manual", json={
+        "sensor_code": sensor["code"], "operator_name": "اپراتور شیفت",
+        "observed_at": "2026-12-22T10:00:00Z", "value": 12.5, "unit": "m"
+    })
+    assert denied.status_code == 401
+    response = client.post("/api/v1/observations/manual", json={
+        "sensor_code": sensor["code"], "operator_name": "اپراتور شیفت",
+        "observed_at": "2026-12-22T10:00:00Z", "value": 12.5, "unit": "m",
+        "source_label": "manual_form", "event_id": "operator-entry-001"
+    }, headers=headers)
+    assert response.status_code == 201
+    body = response.json()
+    assert body["entered_by"] == "اپراتور شیفت"
+    assert body["source"] == "manual_form"
+    assert body["quality"] == "unverified"
+    assert body["is_simulated"] is False
+    repeated = client.post("/api/v1/observations/manual", json={
+        "sensor_code": sensor["code"], "operator_name": "اپراتور شیفت",
+        "observed_at": "2026-12-22T10:00:00Z", "value": 12.5, "unit": "m",
+        "source_label": "manual_form", "event_id": "operator-entry-001"
+    }, headers=headers)
+    assert repeated.status_code == 201
+    assert repeated.json()["id"] == body["id"]
+
+
+def test_manual_observation_rejects_wrong_unit(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ADMIN_API_TOKEN", "operator-test-token")
+    headers = {"X-Admin-Token": "operator-test-token"}
+    asset = client.post("/api/v1/assets", json={"code": "MANUAL-02", "name": "دارایی دوم"}, headers=headers).json()
+    sensor = client.post("/api/v1/sensors", json={
+        "asset_id": asset["id"], "code": "MANUAL-TEMP-02", "name": "دما",
+        "kind": "temperature", "unit": "C"
+    }, headers=headers).json()
+    response = client.post("/api/v1/observations/manual", json={
+        "sensor_code": sensor["code"], "operator_name": "اپراتور",
+        "observed_at": "2026-12-22T10:00:00Z", "value": 20, "unit": "m"
+    }, headers=headers)
+    assert response.status_code == 422
