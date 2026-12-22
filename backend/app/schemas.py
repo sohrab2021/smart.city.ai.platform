@@ -45,6 +45,16 @@ class TelemetryIn(BaseModel):
     is_simulated: bool = False
     event_id: str | None = Field(default=None, max_length=160)
 
+class OperatorObservationIn(BaseModel):
+    sensor_code: str = Field(min_length=2, max_length=100)
+    operator_name: str = Field(min_length=2, max_length=120)
+    observed_at: datetime
+    value: float
+    unit: str = Field(min_length=1, max_length=24)
+    quality: str = Field(default="unverified", pattern=r"^(good|suspect|bad|unverified)$")
+    source_label: str = Field(default="operator_manual", min_length=2, max_length=80)
+    event_id: str | None = Field(default=None, max_length=160)
+
 class TelemetryBatchIn(BaseModel):
     records: list[TelemetryIn] = Field(min_length=1, max_length=1000)
 
@@ -65,6 +75,7 @@ class ObservationRead(BaseModel):
     unit: str
     quality: str
     source: str
+    entered_by: str | None = None
     is_simulated: bool
 
 class AlertRead(BaseModel):
