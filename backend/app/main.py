@@ -328,7 +328,7 @@ def forecast_sensor(
         raise HTTPException(404, "sensor not found")
     query = select(models.Observation).where(
         models.Observation.sensor_id == sensor_id,
-        models.Observation.quality.in_(["good", "unverified"]),
+        models.Observation.quality == "good",
     )
     if not include_simulated:
         query = query.where(models.Observation.is_simulated.is_(False))
