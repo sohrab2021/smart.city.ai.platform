@@ -225,3 +225,24 @@ def test_manual_observation_rejects_wrong_unit(client, monkeypatch):
         "observed_at": "2026-12-22T10:00:00Z", "value": 20, "unit": "m"
     }, headers=headers)
     assert response.status_code == 422
+
+
+def test_unverified_operator_readings_are_excluded_from_ai_forecast(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ADMIN_API_TOKEN", "operator-test-token")
+    headers = {"X-Admin-Token": "operator-test-token"}
+    asset = client.post("/api/v1/assets", json={"code": "UNVERIFIED-01", "name": "دارایی تأییدنشده"}, headers=headers).json()
+    sensor = client.post("/api/v1/sensors", json={
+        "asset_id": asset["id"], "code": "UNVERIFIED-LVL-01", "name": "تراز",
+        "kind": "water_level", "unit": "m"
+    }, headers=headers).json()
+    for i in range(5):
+        response = client.post("/api/v1/observations/manual", json={
+            "sensor_code": sensor["code"], "operator_name": "اپراتور آزمون",
+            "observed_at": f"2026-12-{i+1:02d}T00:00:00Z",
+            "value": 10 + i, "unit": "m", "event_id": f"unverified-{i}"
+        }, headers=headers)
+        assert response.status_code == 201
+        assert response.json()["quality"] == "unverified"
+    forecast = client.get("/api/v1/analytics/forecast", params={"sensor_id": sensor["id"]})
+    assert forecast.status_code == 422
