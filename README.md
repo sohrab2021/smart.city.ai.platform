@@ -46,12 +46,13 @@ docker compose up --build -d
 ابتدا دارایی و حسگر را در داشبورد تعریف کنید. سپس اپراتور با کلید مدیریت، مقدار اندازه‌گیری‌شده، زمان مشاهده، نام خود و منبع ثبت را وارد می‌کند. کیفیت به‌صورت پیش‌فرض `unverified` است و تا زمان تأیید صریح وارد تحلیل هوش مصنوعی نمی‌شود:
 
 ```bash
-curl -X POST http://localhost:8000/api/v1/telemetry \\
-  -H 'Content-Type: application/json' \\
-  -d '{"sensor_code":"LEVEL-001","observed_at":"2026-12-22T10:00:00Z","value":12.4,"unit":"m","quality":"good","source":"field-device-01","is_simulated":false,"event_id":"device-01-000001"}'
+curl -X POST http://localhost:8000/api/v1/observations/manual \
+  -H 'Content-Type: application/json' \
+  -H 'X-Admin-Token: YOUR_ADMIN_TOKEN' \
+  -d '{"sensor_code":"LEVEL-001","operator_name":"نام اپراتور","observed_at":"2026-12-22T10:00:00Z","value":12.4,"unit":"m","quality":"unverified","source_label":"manual_form","event_id":"operator-000001"}'
 ```
 
-اگر `INGEST_API_TOKEN` تنظیم شده است، هدر `-H 'X-Ingest-Token: YOUR_TOKEN'` را اضافه کنید. برای داده آزمایشی `is_simulated` را `true` قرار دهید.
+`operator_name` و `X-Admin-Token` الزامی‌اند. داده‌ها بدون تأیید اپراتور معتبر تلقی نمی‌شوند. endpoint تله‌متری دستگاه و MQTT صرفاً یکپارچه‌سازی اختیاری‌اند و به‌صورت پیش‌فرض فعال نیستند. داده‌های Demo ساختگی‌اند و به دیتابیس وارد نمی‌شوند.
 
 ## فعال‌سازی MQTT
 ابتدا در `.env` مقدارهای `MQTT_USERNAME`، `MQTT_PASSWORD` و `INGEST_API_TOKEN` را تنظیم کنید. سپس فایل رمز Mosquitto را بسازید:
