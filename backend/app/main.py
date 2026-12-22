@@ -133,6 +133,61 @@ def ingest_telemetry(payload: schemas.TelemetryIn, x_ingest_token: str | None = 
         raise HTTPException(409, "duplicate telemetry event") from exc
     return item
 
+@app.post("/api/v1/observations/manual", response_model=schemas.ObservationRead, status_code=201, tags=["telemetry"])
+def create_manual_observation(
+    payload: schemas.OperatorObservationIn,
+    db: Session = Depends(get_db),
+    _admin: None = Depends(require_admin),
+):
+    """Record a reading explicitly entered by an authenticated operator."""
+    sensor = db.scalar(select(models.Sensor).where(models.Sensor.code == payload.sensor_code))
+    if not sensor:
+        raise HTTPException(404, "sensor not found")
+    if sensor.status != "active":
+        raise HTTPException(409, "sensor is not active")
+    if sensor.unit != payload.unit:
+        raise HTTPException(422, f"unit mismatch; expected {sensor.unit}")
+    if payload.event_id:
+        existing = db.scalar(select(models.Observation).where(models.Observation.external_id == payload.event_id))
+        if existing:
+            if existing.sensor_id != sensor.id:
+                raise HTTPException(409, "event_id already belongs to another sensor")
+            return existing
+    observed_at = payload.observed_at
+    if observed_at.tzinfo is None:
+        observed_at = observed_at.replace(tzinfo=timezone.utc)
+    item = models.Observation(
+        sensor_id=sensor.id,
+        external_id=payload.event_id,
+        observed_at=observed_at,
+        value=payload.value,
+        unit=payload.unit,
+        quality=payload.quality,
+        source=payload.source_label,
+        entered_by=payload.operator_name.strip(),
+        is_simulated=False,
+    )
+    db.add(item)
+    try:
+        db.flush()
+        out_of_range = (sensor.min_value is not None and payload.value < sensor.min_value) or (sensor.max_value is not None and payload.value > sensor.max_value)
+        if out_of_range:
+            db.add(models.Alert(
+                asset_id=sensor.asset_id,
+                sensor_id=sensor.id,
+                severity="warning",
+                title=f"مقدار خارج از محدوده: {sensor.name}",
+                description=f"ثبت اپراتور: {payload.value} {payload.unit}؛ محدوده تعریف‌شده {sensor.min_value} تا {sensor.max_value}.",
+                is_simulated=False,
+            ))
+        db.commit()
+        db.refresh(item)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "duplicate observation event") from exc
+    return item
+
+
 @app.get("/api/v1/weather/forecast", tags=["weather"])
 def asset_weather_forecast(
     asset_id: int,
