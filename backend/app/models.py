@@ -46,6 +46,7 @@ class Observation(Base):
     unit: Mapped[str] = mapped_column(String(24), nullable=False)
     quality: Mapped[str] = mapped_column(String(24), nullable=False, default="unverified")
     source: Mapped[str] = mapped_column(String(80), nullable=False, default="device")
+    entered_by: Mapped[str | None] = mapped_column(String(120), nullable=True)
     is_simulated: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     sensor: Mapped[Sensor] = relationship(back_populates="observations")
 
