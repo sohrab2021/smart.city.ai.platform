@@ -28,7 +28,7 @@ cd smart.city.ai.platform
 cp .env.example .env
 ```
 
-Set a high-entropy PostgreSQL password in `.env` and use the same value in `DATABASE_URL`. For production, also set separate random values for `ADMIN_API_TOKEN` and `INGEST_API_TOKEN`. Never commit `.env`.
+Set a high-entropy PostgreSQL password in `.env` and use the same value in `DATABASE_URL`. Set a separate strong `ADMIN_API_TOKEN` to enable the operator form. `INGEST_API_TOKEN` is needed only if you explicitly enable a device/MQTT integration. Never commit `.env`.
 
 ```bash
 docker compose up --build -d
