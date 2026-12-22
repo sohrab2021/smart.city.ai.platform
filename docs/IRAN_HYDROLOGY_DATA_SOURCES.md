@@ -12,6 +12,15 @@
 | 4 | NASA [GPM IMERG data directory](https://gpm.nasa.gov/data/directory) | Satellite precipitation estimates, 0.1° grid, 30-minute and daily/monthly products; record extends back to 1998 | NASA Earthdata / GES DISC access and product-specific processing may be needed. Satellite estimates have uncertainty and are not rain-gauge observations. | Catchment-wide precipitation fallback or comparison when ground data are unavailable. |
 | 5 | Open-Meteo [historical archive](https://open-meteo.com/en/docs/historical-weather-api) | ERA5/ERA5-Land reanalysis | Gridded reanalysis, not a local gauge measurement. | Supporting meteorological features and gap/context analysis only; retain source labels. |
 
+
+## 2A. Public Latyan watershed research dataset (not dam inflow)
+
+[Mendeley Data — Latyan Watershed Data1](https://data.mendeley.com/datasets/m8mkgn3x6k/1), DOI [10.17632/m8mkgn3x6k.1](https://doi.org/10.17632/m8mkgn3x6k.1), version 1, published 2025-01-09, is listed under CC BY 4.0. Its description identifies two XLS files: `Hydrometric-C-Q-data-rodak.xls` and `ErisivityData.xls`. The dataset describes more than 2,000 Roudak station discharge and suspended-sediment records over 1967–2015, plus estimated rainfall/snowmelt erosivity indicators.
+
+**Important limitation:** this is useful public hydrometric evidence for the Latyan/Jajrood watershed, but the dataset description does not establish that it contains the dam's measured inflow series or a time-aligned hourly rain-gauge/weather table. Roudak is a river gauge in the basin; verify its exact relation to the dam, date/time resolution, units, gaps and quality flags before modeling. Erosivity indicators are not interchangeable with rainfall depth (mm). Do not train the existing reservoir inflow model directly on these files without inspecting and validating the columns and target semantics.
+
+The dataset is not copied into Git because raw research data should be downloaded and versioned separately with its original license, metadata and checksum. The public dataset page provides the files and license.
+
 ## 2. Iranian primary data: request checklist
 
 For the target dam and each upstream station, request an authorized export containing:
