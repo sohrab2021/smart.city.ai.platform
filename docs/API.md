@@ -21,7 +21,7 @@ The API is served by FastAPI. Interactive OpenAPI documentation is available at 
 - `POST /api/v1/observations/manual` — preferred operational entry path. Requires `X-Admin-Token`; the operator must provide `operator_name`, registered `sensor_code`, observation time, value and matching unit. `quality` defaults to `unverified`; `source_label` defaults to `manual_form`; optional `event_id` makes retries idempotent. The API records `entered_by` and does not infer that a reading is verified.
 - `POST /api/v1/telemetry` — optional integration endpoint for an explicitly configured field gateway/device. It is not polled or activated automatically by the dashboard. Payload fields: `sensor_code`, ISO-8601 `observed_at`, numeric `value`, `unit`, `quality`, `source`, `is_simulated`, and optional idempotency `event_id`.
 - `GET /api/v1/observations?sensor_id=1` — query recent observations. Optional `start_at` and `end_at` ISO-8601 filters return the selected time window in ascending order; timestamps without offsets are interpreted as UTC. `limit` accepts 1–2000. If the start is later than the end, the API returns HTTP 422.
-- `X-Ingest-Token` header is required when `INGEST_API_TOKEN` is configured. Production mode refuses ingestion when the token is not configured.
+- `X-Ingest-Token` header is required when `INGEST_API_TOKEN` is configured. Device ingestion is disabled in every environment unless `INGEST_API_TOKEN` is explicitly configured; a configured token is checked using constant-time comparison.
 - Repeated `event_id` values return the previously stored observation for the same sensor. Reuse across sensors is rejected.
 - Unit mismatches and unknown sensors are rejected. Values outside sensor thresholds create warning alerts.
 
