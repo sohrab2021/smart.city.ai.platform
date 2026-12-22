@@ -246,3 +246,18 @@ def test_unverified_operator_readings_are_excluded_from_ai_forecast(client, monk
         assert response.json()["quality"] == "unverified"
     forecast = client.get("/api/v1/analytics/forecast", params={"sensor_id": sensor["id"]})
     assert forecast.status_code == 422
+
+
+def test_manual_observation_rejects_blank_operator_name(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "production")
+    monkeypatch.setenv("ADMIN_API_TOKEN", "operator-test-token")
+    headers = {"X-Admin-Token": "operator-test-token"}
+    asset = client.post("/api/v1/assets", json={"code": "BLANK-OP-01", "name": "دارایی"}, headers=headers).json()
+    sensor = client.post("/api/v1/sensors", json={
+        "asset_id": asset["id"], "code": "BLANK-OP-LVL", "name": "تراز", "kind": "level", "unit": "m"
+    }, headers=headers).json()
+    response = client.post("/api/v1/observations/manual", json={
+        "sensor_code": sensor["code"], "operator_name": "   ",
+        "observed_at": "2026-12-22T10:00:00Z", "value": 1, "unit": "m"
+    }, headers=headers)
+    assert response.status_code == 422
