@@ -20,6 +20,10 @@ timestamp,inflow_m3s,precipitation_mm,temperature_c,et0_mm,runoff_mm,relative_hu
 - Do not silently fill missing observations, interpolate flood peaks or mix simulated and measured values. The pipeline rejects missing values, duplicate timestamps, irregular hourly intervals and basic invalid ranges.
 - The prototype requires at least 30 complete days; this is only a technical minimum. Hydrological seasonality and extreme-event evaluation normally require multiple years and enough independent flood events.
 
+## Iran-specific acquisition
+
+See [Iran hydrology data acquisition guide](IRAN_HYDROLOGY_DATA_SOURCES.md) for IWRMC/IRIMO access routes, DAHITI satellite products, NASA GPM IMERG, metadata requirements and caveats. The guide documents sources; it does not claim that restricted station files have already been downloaded.
+
 ## Run locally
 
 Install the optional ML dependencies (not required by the API or Docker MVP):
