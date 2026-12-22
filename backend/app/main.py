@@ -98,9 +98,10 @@ def list_sensors(asset_id: int | None = None, limit: int = Query(200, ge=1, le=1
 @app.post("/api/v1/telemetry", response_model=schemas.ObservationRead, status_code=201, tags=["telemetry"])
 def ingest_telemetry(payload: schemas.TelemetryIn, x_ingest_token: str | None = Header(default=None), db: Session = Depends(get_db)):
     expected = os.getenv("INGEST_API_TOKEN")
-    if os.getenv("ENVIRONMENT", "development").lower() == "production" and not expected:
-        raise HTTPException(503, "telemetry ingestion is not configured")
-    if expected and x_ingest_token != expected:
+    environment = os.getenv("ENVIRONMENT", "development").lower()
+    if not expected and environment != "test":
+        raise HTTPException(503, "device ingestion is disabled; configure INGEST_API_TOKEN explicitly")
+    if expected and (not x_ingest_token or not secrets.compare_digest(x_ingest_token, expected)):
         raise HTTPException(401, "invalid ingestion token")
     sensor = db.scalar(select(models.Sensor).where(models.Sensor.code == payload.sensor_code))
     if not sensor:
