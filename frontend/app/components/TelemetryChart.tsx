@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 type Sensor={id:number;asset_id:number;code:string;name:string;unit:string};
-type Observation={id:number;sensor_id:number;observed_at:string;value:number;unit:string;quality:string;is_simulated:boolean};
+type Observation={id:number;sensor_id:number;observed_at:string;value:number;unit:string;quality:string;source:string;entered_by:string|null;is_simulated:boolean};
 const API=process.env.NEXT_PUBLIC_API_BASE_URL||"http://localhost:8000";
 const periods=[{days:1,label:"۲۴ ساعت"},{days:7,label:"۷ روز"},{days:30,label:"۳۰ روز"}];
 
@@ -35,7 +35,7 @@ export default function TelemetryChart(){
  return <div className="history-wrap">
   <div className="history-controls"><label>حسگر<select value={sensorId} onChange={e=>setSensorId(e.target.value)}><option value="">انتخاب حسگر</option>{sensors.map(s=><option key={s.id} value={s.id}>{s.name} · {s.code}</option>)}</select></label><div className="periods">{periods.map(p=><button type="button" key={p.days} className={days===p.days?"selected":""} onClick={()=>setDays(p.days)}>{p.label}</button>)}</div></div>
   {!sensorId?<div className="chart-empty">برای مشاهده نمودار، ابتدا یک حسگر تعریف کنید.</div>:loading?<div className="chart-empty">در حال دریافت تاریخچه…</div>:error?<div className="chart-empty">{error}</div>:!rows.length?<div className="chart-empty">در این بازه داده‌ای برای این حسگر ثبت نشده است.</div>:<>
-   <div className="chart-summary"><div><small>آخرین مقدار</small><strong>{rows[rows.length-1].value.toLocaleString("fa-IR")} <small>{selected?.unit}</small></strong></div><div><small>تعداد نمونه</small><strong>{rows.length.toLocaleString("fa-IR")}</strong></div><div><small>وضعیت داده</small><strong>{rows.every(r=>r.is_simulated)?"آزمایشی":rows.some(r=>r.is_simulated)?"ترکیبی":"دریافتی"}</strong></div></div>
+   <div className="chart-summary"><div><small>آخرین مقدار</small><strong>{rows[rows.length-1].value.toLocaleString("fa-IR")} <small>{selected?.unit}</small></strong></div><div><small>تعداد نمونه</small><strong>{rows.length.toLocaleString("fa-IR")}</strong></div><div><small>وضعیت داده</small><strong>{rows.every(r=>r.is_simulated)?"آزمایشی":rows.some(r=>r.is_simulated)?"ترکیبی":rows.some(r=>r.entered_by)?"ثبت اپراتور":"ورودی یکپارچه‌سازی"}</strong></div></div>
    <div className="chart-svg-wrap"><svg viewBox="0 0 760 250" role="img" aria-label="نمودار تاریخی مقادیر حسگر"><line x1="48" y1="18" x2="48" y2="208" className="chart-axis"/><line x1="48" y1="208" x2="712" y2="208" className="chart-axis"/>{[0,1,2,3].map(i=><line key={i} x1="48" y1={28+i*58} x2="712" y2={28+i*58} className="chart-grid"/>)}{points.length>1&&<polyline points={path} className="chart-line"/>}{points.map(p=><circle key={p.row.id} cx={p.x} cy={p.y} r="3.5" className={p.row.is_simulated?"chart-dot simulated-dot":"chart-dot"}><title>{p.row.value} {p.row.unit} · {new Date(p.row.observed_at).toLocaleString("fa-IR")}</title></circle>)}</svg></div>
    <div className="chart-foot"><span>{new Date(rows[0].observed_at).toLocaleString("fa-IR")}</span><span>{new Date(rows[rows.length-1].observed_at).toLocaleString("fa-IR")}</span></div>
   </>}
