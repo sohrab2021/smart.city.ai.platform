@@ -261,3 +261,13 @@ def test_manual_observation_rejects_blank_operator_name(client, monkeypatch):
         "observed_at": "2026-12-22T10:00:00Z", "value": 1, "unit": "m"
     }, headers=headers)
     assert response.status_code == 422
+
+
+def test_device_ingestion_is_disabled_without_explicit_token(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("INGEST_API_TOKEN", raising=False)
+    response = client.post("/api/v1/telemetry", json={
+        "sensor_code": "UNCONFIGURED-01", "observed_at": "2026-12-22T10:00:00Z",
+        "value": 1, "unit": "m"
+    })
+    assert response.status_code == 503
