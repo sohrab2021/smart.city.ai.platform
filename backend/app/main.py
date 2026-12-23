@@ -18,11 +18,11 @@ app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http
 def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
     """Shared-token guard for operator mutations; production fails closed."""
     expected = os.getenv("ADMIN_API_TOKEN")
-    production = os.getenv("ENVIRONMENT", "development").lower() == "production"
+    environment = os.getenv("ENVIRONMENT", "development").lower()
     if not expected:
-        if production:
-            raise HTTPException(503, "admin access is not configured")
-        return
+        if environment == "test":
+            return
+        raise HTTPException(503, "admin access is not configured")
     if not x_admin_token or not secrets.compare_digest(x_admin_token, expected):
         raise HTTPException(401, "invalid admin token")
 
