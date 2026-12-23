@@ -2,7 +2,10 @@
 
 Integrations should be isolated adapters with explicit contracts, timeouts, retries, provenance and least-privilege credentials. Upstream projects are references; their source code is not copied into this repository.
 
-## Operator entry — default operational workflow\nThe dashboard manual-entry form is the default path for operational readings. An authenticated operator selects a registered sensor, enters the observed value and source time, and identifies themselves. New entries default to `unverified`; they are excluded from AI analytics until an authorized reviewer explicitly marks quality as `good`. No field data is preloaded or fabricated.\n\n## MQTT telemetry — optional integration (disabled by default)
+## Operator entry — default operational workflow
+The dashboard manual-entry form is the default path for operational readings. An authenticated operator selects a registered sensor, enters the observed value and source time, and identifies themselves. New entries default to `unverified`; they are excluded from AI analytics until an authorized reviewer explicitly marks quality as `good`. No field data is preloaded or fabricated.
+
+## MQTT telemetry — optional integration (disabled by default)
 When the Compose `iot` profile is enabled, Mosquitto and a dedicated Python ingestion worker start. Only enable this integration after an explicit deployment decision and source authorization. When enabled, the worker subscribes to `<MQTT_TOPIC_PREFIX>/telemetry/+`; the final topic segment is the registered sensor code. MQTT messages are integration inputs, not operator-verified records. The worker forwards JSON payloads to the protected API using `INGEST_API_TOKEN`.
 
 Example topic: `smartcity/telemetry/LEVEL-001`
