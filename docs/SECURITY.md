@@ -7,7 +7,7 @@
 - MQTT anonymous access is disabled; the optional ingestion worker authenticates to the broker and API.
 - Telemetry ingestion supports `X-Ingest-Token`; production mode refuses ingestion when the token is not configured.
 - CI uses read-only repository permissions, tests backend behavior, checks frontend types/build and fails on moderate-or-higher npm advisories.
-- Manual observations require `X-Admin-Token`, record the operator-supplied name in `entered_by`, and default to `unverified`; this name is attribution metadata, not proof of identity.\n- Operator mutations are guarded by `X-Admin-Token` when `ADMIN_API_TOKEN` is set; production fails closed if it is missing. The dashboard keeps the entered token in memory only.
+- Manual observations require `X-Admin-Token`, record the operator-supplied name in `entered_by`, and default to `unverified`; this name is attribution metadata, not proof of identity.\n- Operator mutations require `X-Admin-Token` in every non-test environment. The API fails closed with HTTP 503 when `ADMIN_API_TOKEN` is missing; only the automated test environment bypasses this guard. The dashboard keeps the entered token in memory only.
 - This shared-token gate is not individual identity, MFA, RBAC, session management or audit attribution. Keep the service on a trusted network until full identity and authorization are deployed.
 
 ## Before production
