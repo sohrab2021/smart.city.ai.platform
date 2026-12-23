@@ -271,3 +271,14 @@ def test_device_ingestion_is_disabled_without_explicit_token(client, monkeypatch
         "value": 1, "unit": "m"
     })
     assert response.status_code == 503
+
+
+def test_admin_mutations_fail_closed_without_token_outside_test_environment(client, monkeypatch):
+    monkeypatch.setenv("ENVIRONMENT", "development")
+    monkeypatch.delenv("ADMIN_API_TOKEN", raising=False)
+    response = client.post(
+        "/api/v1/assets",
+        json={"code": "DEV-LOCKED-01", "name": "Development must be locked"},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "admin access is not configured"
