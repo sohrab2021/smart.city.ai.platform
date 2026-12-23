@@ -24,7 +24,9 @@ The first Alembic migration and SQLAlchemy models implement the core water telem
 ## Data rules
 - Store timestamps in UTC and render in the configured user timezone.
 - Store units explicitly; preserve original values during normalization.
-- Preserve source observation time and platform receive time.\n- Record `entered_by` for manual observations; device/import records leave it empty unless an authenticated operator explicitly imports them.\n- New manual entries default to `unverified`; AI analytics use only `good` quality records.
+- Preserve source observation time and platform receive time.
+- Record `entered_by` for manual observations; device/import records leave it empty unless an authenticated operator explicitly imports them.
+- New manual entries default to `unverified`; AI analytics use only `good` quality records.
 - Mark simulated/test records explicitly; never silently mix them with live data.
 - Use `event_id` as an idempotency key; a key cannot be reused across sensors.
 - Use explicit SRID 4326 for future PostGIS geometry columns; current coordinates are WGS84 latitude/longitude.
