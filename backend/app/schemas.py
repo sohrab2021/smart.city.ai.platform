@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 class AssetCreate(BaseModel):
     code: str = Field(min_length=2, max_length=80, pattern=r"^[A-Za-z0-9._-]+$")
@@ -45,6 +45,24 @@ class TelemetryIn(BaseModel):
     is_simulated: bool = False
     event_id: str | None = Field(default=None, max_length=160)
 
+class OperatorObservationIn(BaseModel):
+    sensor_code: str = Field(min_length=2, max_length=100)
+    operator_name: str = Field(min_length=2, max_length=120)
+    observed_at: datetime
+    value: float
+    unit: str = Field(min_length=1, max_length=24)
+    quality: str = Field(default="unverified", pattern=r"^(good|suspect|bad|unverified)$")
+    source_label: str = Field(default="operator_manual", min_length=2, max_length=80)
+    event_id: str | None = Field(default=None, max_length=160)
+
+    @field_validator("operator_name")
+    @classmethod
+    def non_blank_operator_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("operator_name must not be blank")
+        return value
+
 class TelemetryBatchIn(BaseModel):
     records: list[TelemetryIn] = Field(min_length=1, max_length=1000)
 
@@ -65,6 +83,7 @@ class ObservationRead(BaseModel):
     unit: str
     quality: str
     source: str
+    entered_by: str | None = None
     is_simulated: bool
 
 class AlertRead(BaseModel):

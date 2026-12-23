@@ -18,11 +18,11 @@ app.add_middleware(CORSMiddleware, allow_origins=os.getenv("CORS_ORIGINS", "http
 def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
     """Shared-token guard for operator mutations; production fails closed."""
     expected = os.getenv("ADMIN_API_TOKEN")
-    production = os.getenv("ENVIRONMENT", "development").lower() == "production"
+    environment = os.getenv("ENVIRONMENT", "development").lower()
     if not expected:
-        if production:
-            raise HTTPException(503, "admin access is not configured")
-        return
+        if environment == "test":
+            return
+        raise HTTPException(503, "admin access is not configured")
     if not x_admin_token or not secrets.compare_digest(x_admin_token, expected):
         raise HTTPException(401, "invalid admin token")
 
@@ -98,9 +98,10 @@ def list_sensors(asset_id: int | None = None, limit: int = Query(200, ge=1, le=1
 @app.post("/api/v1/telemetry", response_model=schemas.ObservationRead, status_code=201, tags=["telemetry"])
 def ingest_telemetry(payload: schemas.TelemetryIn, x_ingest_token: str | None = Header(default=None), db: Session = Depends(get_db)):
     expected = os.getenv("INGEST_API_TOKEN")
-    if os.getenv("ENVIRONMENT", "development").lower() == "production" and not expected:
-        raise HTTPException(503, "telemetry ingestion is not configured")
-    if expected and x_ingest_token != expected:
+    environment = os.getenv("ENVIRONMENT", "development").lower()
+    if not expected and environment != "test":
+        raise HTTPException(503, "device ingestion is disabled; configure INGEST_API_TOKEN explicitly")
+    if expected and (not x_ingest_token or not secrets.compare_digest(x_ingest_token, expected)):
         raise HTTPException(401, "invalid ingestion token")
     sensor = db.scalar(select(models.Sensor).where(models.Sensor.code == payload.sensor_code))
     if not sensor:
@@ -132,6 +133,61 @@ def ingest_telemetry(payload: schemas.TelemetryIn, x_ingest_token: str | None = 
         db.rollback()
         raise HTTPException(409, "duplicate telemetry event") from exc
     return item
+
+@app.post("/api/v1/observations/manual", response_model=schemas.ObservationRead, status_code=201, tags=["telemetry"])
+def create_manual_observation(
+    payload: schemas.OperatorObservationIn,
+    db: Session = Depends(get_db),
+    _admin: None = Depends(require_admin),
+):
+    """Record a reading explicitly entered by an authenticated operator."""
+    sensor = db.scalar(select(models.Sensor).where(models.Sensor.code == payload.sensor_code))
+    if not sensor:
+        raise HTTPException(404, "sensor not found")
+    if sensor.status != "active":
+        raise HTTPException(409, "sensor is not active")
+    if sensor.unit != payload.unit:
+        raise HTTPException(422, f"unit mismatch; expected {sensor.unit}")
+    if payload.event_id:
+        existing = db.scalar(select(models.Observation).where(models.Observation.external_id == payload.event_id))
+        if existing:
+            if existing.sensor_id != sensor.id:
+                raise HTTPException(409, "event_id already belongs to another sensor")
+            return existing
+    observed_at = payload.observed_at
+    if observed_at.tzinfo is None:
+        observed_at = observed_at.replace(tzinfo=timezone.utc)
+    item = models.Observation(
+        sensor_id=sensor.id,
+        external_id=payload.event_id,
+        observed_at=observed_at,
+        value=payload.value,
+        unit=payload.unit,
+        quality=payload.quality,
+        source=payload.source_label,
+        entered_by=payload.operator_name.strip(),
+        is_simulated=False,
+    )
+    db.add(item)
+    try:
+        db.flush()
+        out_of_range = (sensor.min_value is not None and payload.value < sensor.min_value) or (sensor.max_value is not None and payload.value > sensor.max_value)
+        if out_of_range:
+            db.add(models.Alert(
+                asset_id=sensor.asset_id,
+                sensor_id=sensor.id,
+                severity="warning",
+                title=f"مقدار خارج از محدوده: {sensor.name}",
+                description=f"ثبت اپراتور: {payload.value} {payload.unit}؛ محدوده تعریف‌شده {sensor.min_value} تا {sensor.max_value}.",
+                is_simulated=False,
+            ))
+        db.commit()
+        db.refresh(item)
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(409, "duplicate observation event") from exc
+    return item
+
 
 @app.get("/api/v1/weather/forecast", tags=["weather"])
 def asset_weather_forecast(
@@ -273,7 +329,7 @@ def forecast_sensor(
         raise HTTPException(404, "sensor not found")
     query = select(models.Observation).where(
         models.Observation.sensor_id == sensor_id,
-        models.Observation.quality.in_(["good", "unverified"]),
+        models.Observation.quality == "good",
     )
     if not include_simulated:
         query = query.where(models.Observation.is_simulated.is_(False))
@@ -307,7 +363,7 @@ def sensor_anomalies(
         raise HTTPException(404, "sensor not found")
     query = select(models.Observation).where(
         models.Observation.sensor_id == sensor_id,
-        models.Observation.quality.in_(["good", "unverified"]),
+        models.Observation.quality == "good",
     )
     if not include_simulated:
         query = query.where(models.Observation.is_simulated.is_(False))
@@ -354,4 +410,4 @@ def dashboard(db: Session = Depends(get_db)):
     simulated_count = db.scalar(select(func.count()).select_from(models.Observation).where(models.Observation.is_simulated.is_(True))) or 0
     live_count = observations - simulated_count
     data_mode = "mixed" if simulated_count and live_count else ("simulated" if simulated_count else ("live" if live_count else "empty"))
-    return {"counts": {"assets": assets, "sensors": sensors, "observations": observations, "open_alerts": open_alerts}, "latest_observations": [{"id": row.Observation.id, "asset_name": row.asset_name, "sensor_name": row.sensor_name, "sensor_code": row.sensor_code, "value": row.Observation.value, "unit": row.Observation.unit, "observed_at": row.Observation.observed_at.isoformat(), "quality": row.Observation.quality, "is_simulated": row.Observation.is_simulated} for row in latest], "data_mode": data_mode}
+    return {"counts": {"assets": assets, "sensors": sensors, "observations": observations, "open_alerts": open_alerts}, "latest_observations": [{"id": row.Observation.id, "asset_name": row.asset_name, "sensor_name": row.sensor_name, "sensor_code": row.sensor_code, "value": row.Observation.value, "unit": row.Observation.unit, "observed_at": row.Observation.observed_at.isoformat(), "quality": row.Observation.quality, "source": row.Observation.source, "entered_by": row.Observation.entered_by, "is_simulated": row.Observation.is_simulated} for row in latest], "data_mode": data_mode}
