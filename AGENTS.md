@@ -33,14 +33,15 @@ This repository is a modular decision-support platform, initially focused on wat
 Run the existing checks for the affected layer:
 
 ```bash
-cp .env.example .env && docker compose config --quiet
+[ -f .env ] || cp .env.example .env  # never overwrite an existing local .env
+docker compose config --quiet
 cd backend && alembic upgrade head
 python -m py_compile app/analytics.py app/weather.py scripts/train_inflow_model.py
 pytest -q
 cd ../frontend && npm run typecheck && npm run build
 ```
 
-Run backend tests with `PYTHONPATH=.` where required by the existing CI workflow. Do not install or upgrade dependencies unless the change needs them. Report every check actually run and distinguish skipped checks.
+Run `alembic upgrade head` only against a disposable local or CI database, never against production data. Run backend tests with `PYTHONPATH=.` where required by the existing CI workflow. Do not install or upgrade dependencies unless the change needs them. Report every check actually run and distinguish skipped checks.
 
 ## Pull requests and checkpoints
 
