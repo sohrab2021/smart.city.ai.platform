@@ -5,9 +5,9 @@
 Keep application code and data products independently versioned:
 
 - **Application:** [smart.city.ai.platform](https://github.com/sohrab2021/smart.city.ai.platform) — API, UI, database migrations, model code and deployment.
-- **Dataset repository:** proposed **private** repository `sohrab2021/smart-city-datasets` — approved, versioned dataset releases, manifests, provenance and checksums.
+- **Dataset repository:** [smart-city-datasets-](https://github.com/sohrab2021/smart-city-datasets-) — private registry for approved, versioned dataset releases, manifests, provenance and checksums. The repository name currently ends with a hyphen; it can be renamed in GitHub settings if desired.
 
-The dataset repository has not been created by this change. The connected GitHub integration available to this workflow can inspect and modify existing repositories, but does not expose a create-repository operation. This document and `dataset-repo-template/` are a ready-to-publish bootstrap package; create the target repository as **Private** in GitHub, then push the template as its initial commit.
+The private repository is initialized. Its bootstrap PR was merged after the dataset-validation GitHub Actions workflow passed. It contains the manifest schema, synthetic fixture, validator, Git LFS attributes, release policy and domain directories. No real operational data has been uploaded.
 
 ## Safety and data classification
 
@@ -77,13 +77,8 @@ The application repository should reference a dataset by immutable repository UR
 
 No real dataset is included in this bootstrap. Candidate acquisition paths are documented in [Iran hydrology data sources](IRAN_HYDROLOGY_DATA_SOURCES.md). In particular, the Latyan watershed research dataset described there is not dam inflow; verify its columns, semantics, license and watershed relationship before accepting it. Public satellite/reanalysis products must remain labelled as estimates, not ground measurements.
 
-## Create and initialize the private repository
+## Private repository status and next controls
 
-1. In GitHub, create `sohrab2021/smart-city-datasets` with **Private** visibility and no auto-generated README/license (the template contains these).
-2. Copy the contents of `dataset-repo-template/` to the new repository root.
-3. Push the initial commit, then enable branch protection and require review for changes to manifests and release metadata.
-4. Grant access only to named maintainers; use read-only deploy credentials for consumers.
-5. Confirm Git LFS quota and bandwidth before adding large raster/model files.
-6. Review data-owner approval and classification before every upload.
+The private repository is available at [github.com/sohrab2021/smart-city-datasets-](https://github.com/sohrab2021/smart-city-datasets-). Its default branch is `main`; the bootstrap was delivered through [PR #1](https://github.com/sohrab2021/smart-city-datasets-/pull/1). GitHub Actions validation passed in [run #51741506568](https://github.com/sohrab2021/smart-city-datasets-/actions/runs/51741506568).
 
-The current GitHub connector cannot create a new repository, so the repository creation and initial push are the only manual bootstrap steps. No data has been uploaded by this change.
+Before adding real datasets, enable branch protection / rulesets requiring pull requests and at least one review, limit collaborators to named maintainers, confirm Git LFS quota and bandwidth, and review data-owner approval and classification for each upload. Git LFS tracking rules are committed, but no large LFS objects have been uploaded. No real data has been uploaded.
