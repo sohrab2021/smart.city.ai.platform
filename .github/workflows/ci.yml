@@ -11,10 +11,38 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  repository-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          lfs: false
+      - name: Validate Git LFS policy
+        run: |
+          git lfs version
+          git lfs install --local
+          for path in model.onnx raster.tif sample.gpkg cloud.laz data.parquet capture.pcap; do
+            filter="$(git check-attr filter -- "$path" | awk -F': ' '{print $3}')"
+            test "$filter" = "lfs" || {
+              echo "::error::Expected Git LFS filter for $path, got: $filter"
+              exit 1
+            }
+          done
+          for path in sample.geojson observations.csv migration.sql; do
+            filter="$(git check-attr filter -- "$path" | awk -F': ' '{print $3}')"
+            test "$filter" = "unspecified" || {
+              echo "::error::Text source file unexpectedly uses Git LFS: $path"
+              exit 1
+            }
+          done
   backend:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          lfs: false
       - run: cp .env.example .env && docker compose config --quiet
       - uses: actions/setup-python@v5
         with:
@@ -36,6 +64,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          lfs: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
