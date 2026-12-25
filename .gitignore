@@ -5,6 +5,10 @@
 **/*.pem
 **/*.key
 *.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
 .coverage
 __pycache__/
 *.py[cod]
