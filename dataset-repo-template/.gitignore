@@ -1,0 +1,25 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*passwordfile*
+
+# Local databases and backups: never version operational database files
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+backups/
+*.bak
+*.dump
+
+# Temporary downloads, caches and processing scratch
+.tmp/
+.cache/
+scratch/
+staging/
+.DS_Store
+Thumbs.db

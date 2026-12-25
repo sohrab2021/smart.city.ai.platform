@@ -1,0 +1,59 @@
+{
+  "schema_version": "1.0",
+  "dataset_id": "synthetic-hydrology-demo",
+  "version": "1.0.0",
+  "title": "Synthetic hourly hydrology example",
+  "domain": "hydrology",
+  "description": "Fabricated example metadata for testing the manifest format. It is not measured data and does not describe a real reservoir or station.",
+  "data_type": "time-series",
+  "classification": "public",
+  "synthetic": true,
+  "source": {
+    "name": "Project-generated synthetic fixture",
+    "uri": "https://example.invalid/synthetic-fixture",
+    "accessed_at": "2026-12-25T00:00:00Z",
+    "method": "Deterministic synthetic generation; no field observations."
+  },
+  "license": {
+    "spdx_id": "CC0-1.0",
+    "attribution": "Synthetic demonstration generated for schema testing.",
+    "redistribution_allowed": true
+  },
+  "created_at": "2026-12-25T00:00:00Z",
+  "temporal_coverage": {
+    "start": "2025-01-01T00:00:00Z",
+    "end": "2025-01-02T00:00:00Z",
+    "timezone": "UTC",
+    "resolution": "hourly"
+  },
+  "spatial_coverage": {
+    "crs": "EPSG:4326",
+    "geometry_type": "Unknown",
+    "extent_description": "Intentionally omitted; no real location is represented."
+  },
+  "files": [
+    {
+      "path": "files/synthetic-observations.csv",
+      "size_bytes": 0,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "media_type": "text/csv",
+      "role": "synthetic-example-placeholder"
+    }
+  ],
+  "quality": {
+    "status": "unreviewed",
+    "notes": "Example only. Replace placeholder file metadata and checksum for a real release."
+  },
+  "units": {
+    "inflow": "m3/s",
+    "precipitation": "mm"
+  },
+  "processing_history": [
+    "Synthetic metadata fixture; not a real dataset."
+  ],
+  "tags": [
+    "synthetic",
+    "example",
+    "not-operational"
+  ]
+}\n

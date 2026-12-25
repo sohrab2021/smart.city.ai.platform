@@ -2,7 +2,7 @@
 
 **پلتفرم ماژولار هوش مصنوعی برای زیرساخت شهری؛ شروع با آب و سدها (Smart Water & Dams).**
 
-[English](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Roadmap](docs/ROADMAP.md) · [Security](docs/SECURITY.md)
+[English](README.en.md) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API.md) · [Roadmap](docs/ROADMAP.md) · [Security](docs/SECURITY.md) · [Dataset governance](docs/DATASET_REPOSITORY.md)
 
 ## نسخه 0.2 — MVP داده‌های آب
 - API واقعی FastAPI برای ثبت دارایی، سد، مخزن، ایستگاه و حسگر

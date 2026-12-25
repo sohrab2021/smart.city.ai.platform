@@ -36,6 +36,20 @@ jobs:
               exit 1
             }
           done
+  dataset-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate dataset contract files
+        run: |
+          python -m py_compile dataset-repo-template/scripts/validate_dataset.py
+          python -c "import json; json.load(open('dataset-repo-template/schemas/dataset-manifest.schema.json')); json.load(open('dataset-repo-template/examples/manifest.synthetic.example.json'))"
   backend:
     runs-on: ubuntu-latest
     steps:
