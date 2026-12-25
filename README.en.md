@@ -2,6 +2,8 @@
 
 A modular decision-support platform for connected infrastructure, starting with **Smart Water & Dams**.
 
+[Dataset repository & governance](docs/DATASET_REPOSITORY.md) · [Security](docs/SECURITY.md)
+
 ## Version 0.2 — Water Data MVP
 - FastAPI asset and sensor registry for dams, reservoirs and gauging stations.
 - Telemetry ingestion with unit validation, quality/source metadata and idempotency keys.
