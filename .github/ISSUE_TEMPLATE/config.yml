@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing guide
+    url: https://github.com/sohrab2021/smart.city.ai.platform/blob/main/docs/CONTRIBUTING.md
+    about: How to contribute code, docs, translations and tests
+  - name: Security policy
+    url: https://github.com/sohrab2021/smart.city.ai.platform/blob/main/docs/SECURITY.md
+    about: Please read before reporting a security issue; never post secrets or production data publicly
