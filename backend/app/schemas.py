@@ -68,7 +68,7 @@ class TelemetryBatchIn(BaseModel):
 
     @model_validator(mode="after")
     def require_idempotency_keys(self):
-        if any(not item.event_id for item in self.records):
+        if any(not (item.event_id and item.event_id.strip()) for item in self.records):
             raise ValueError("every imported record must include a stable event_id")
         return self
 

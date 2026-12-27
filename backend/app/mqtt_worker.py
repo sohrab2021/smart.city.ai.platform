@@ -14,6 +14,9 @@ password = os.getenv("MQTT_PASSWORD", "")
 if not username or not password or not token:
     raise SystemExit("MQTT_USERNAME, MQTT_PASSWORD and INGEST_API_TOKEN must be configured")
 
+# یک کلاینت HTTP مشترک تا اتصال‌ها بین پیام‌های MQTT بازاستفاده شوند.
+http_client = httpx.Client(timeout=8.0)
+
 def on_connect(client, userdata, flags, reason_code, properties):
     if reason_code == 0:
         topic = f"{topic_prefix}/telemetry/+"
@@ -26,10 +29,12 @@ def on_message(client, userdata, message):
     sensor_code = message.topic.rsplit("/", 1)[-1]
     try:
         payload = json.loads(message.payload.decode("utf-8"))
+        if not isinstance(payload, dict):
+            log.warning("Invalid MQTT payload on %s: expected a JSON object", message.topic)
+            return
         payload["sensor_code"] = sensor_code
         payload.setdefault("source", "mqtt")
-        with httpx.Client(timeout=8.0) as session:
-            response = session.post(f"{api_url}/api/v1/telemetry", json=payload, headers={"X-Ingest-Token": token})
+        response = http_client.post(f"{api_url}/api/v1/telemetry", json=payload, headers={"X-Ingest-Token": token})
         if response.status_code not in (200, 201):
             log.warning("Telemetry rejected for sensor %s: HTTP %s", sensor_code, response.status_code)
         else:
